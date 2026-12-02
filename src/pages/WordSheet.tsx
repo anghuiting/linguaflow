@@ -68,6 +68,10 @@ function WordSheet({ open, onClose, onLookup }: { open: Open; onClose: () => voi
   const word = found?.entry.w ?? open.text.trim()
   const existing = vocab?.find((e) => e.id === vocabId(word))
   const examples = existing?.examples.length ? existing.examples : (open.examples ?? [])
+  // 已经存过、有自己的意思（口语表达、以前存的）：先显示它的；没有才用词典的
+  const mine = existing?.zh.length ? existing : undefined
+  const meaning = mine ?? found?.entry
+  const ipa = found?.entry.ipa ?? existing?.ipa
 
   function save() {
     const source = { type: 'capture', ...open.source, at: Date.now() } as Source
@@ -90,24 +94,24 @@ function WordSheet({ open, onClose, onLookup }: { open: Open; onClose: () => voi
             <div className="min-w-0 flex-1">
               <p className="text-3xl font-semibold tracking-tight break-words">{word}</p>
               <p className="mt-1 text-sm text-muted">
-                {found?.entry.ipa && <span className="mr-2">/{found.entry.ipa}/</span>}
+                {ipa && <span className="mr-2">/{ipa}/</span>}
                 {found?.entry.pos && <span>{found.entry.pos}.</span>}
               </p>
             </div>
             <SpeakButtons text={word} />
           </div>
 
-          {found && (
+          {meaning && (
             <div className={glass + ' space-y-1.5 p-4'}>
-              {found.entry.zh.map((z) => (
+              {meaning.zh.map((z) => (
                 <p key={z}>{z}</p>
               ))}
-              {found.entry.en.map((e) => (
+              {meaning.en.map((e) => (
                 <p key={e} className="text-sm text-muted">
                   {e}
                 </p>
               ))}
-              {found.lemma && (
+              {found?.lemma && (
                 <button className={chip(false) + ' mt-2'} onClick={() => onLookup(found.lemma!.w)}>
                   原形：{found.lemma.w}
                 </button>
@@ -115,8 +119,8 @@ function WordSheet({ open, onClose, onLookup }: { open: Open; onClose: () => voi
             </div>
           )}
 
-          {res.status === 'offline' && <p className={glass + ' p-4 text-sm'}>没网，连网后再查。现在也可以先存起来。</p>}
-          {res.status === 'missing' && (
+          {!mine && res.status === 'offline' && <p className={glass + ' p-4 text-sm'}>没网，连网后再查。现在也可以先存起来。</p>}
+          {!mine && res.status === 'missing' && (
             <div className={glass + ' p-4'}>
               <p className="text-sm">词典里没有这个。</p>
               {res.suggestions.length > 0 && (
