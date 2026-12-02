@@ -4,6 +4,7 @@ import { auth } from './firebase'
 import { authChanged } from './store/core'
 import { Logo, NAV_ICONS } from './icons'
 import Capture from './pages/Capture'
+import Review from './pages/Review'
 import Login from './pages/Login'
 import Soon from './pages/Soon'
 import { WordSheetHost } from './pages/WordSheet'
@@ -49,7 +50,7 @@ function Shell({ email }: { email: string }) {
     watch: <Soon page="watch" />,
     read: <Soon page="read" />,
     speak: <Soon page="speak" />,
-    words: <Capture />,
+    words: new URLSearchParams(location.search).has('review') ? <Review onExit={() => go('home')} onBooks={() => go('home')} /> : <Capture />,
     me: <p className="text-muted">Me（第 1 期稍后完成）</p>,
   }
 

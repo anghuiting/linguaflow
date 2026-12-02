@@ -11,3 +11,6 @@ export const useSettings = (): Settings => useShared(src) ?? DEFAULT_SETTINGS
 
 // 只写给到的栏位
 export const saveSettings = (p: Partial<Settings>) => writeFields(meta('settings'), Object.entries(p).map(([k, v]) => ({ path: [k], value: v })))
+
+// 设定真的读到了没有（复习要照她的设定从词书拿新词，不能先用预设值）
+export const useSettingsReady = () => useShared(src) !== null

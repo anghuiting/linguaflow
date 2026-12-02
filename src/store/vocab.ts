@@ -1,8 +1,10 @@
 import { deleteDoc, doc, onSnapshot, setDoc } from 'firebase/firestore'
-import type { Found, Example } from '../lib/dict'
+import { loadBook } from '../lib/books'
+import { lookup, type Example, type Found } from '../lib/dict'
 import { DELETE, editFields } from '../lib/sync'
-import { fromDict, mergeSource, vocabId } from '../lib/vocab'
-import type { Source, VocabEntry } from '../types'
+import { nextBookWords } from '../lib/queue'
+import { fromDict, fromExpression, mergeSource, vocabId } from '../lib/vocab'
+import type { BookId, Source, VocabEntry } from '../types'
 import { clean, col, meta, shared, track, useShared, writeFields } from './core'
 
 // 单词库：每个词条一份文档 users/{uid}/vocab/{vocabId}；所有模块都存到这里
@@ -43,3 +45,29 @@ const knownSrc = shared<Set<string>>((set, err) => onSnapshot(meta('known'), (s)
 export const useKnown = () => useShared(knownSrc)
 export const markKnown = (ids: string[]) => ids.length && writeFields(meta('known'), ids.map((id) => ({ path: ['words', id], value: true })))
 export const unmarkKnown = (id: string) => writeFields(meta('known'), [{ path: ['words', id], value: DELETE }])
+
+// 从打开的词书拿 n 个新词进单词库（轮流、跳过已有和已认识的）；回传建好的词条。
+// 要等单词库和「已认识」都读到了才能叫
+export async function introduceFromBooks(n: number, active: BookId[]): Promise<VocabEntry[]> {
+  const list = vocabSrc.get()
+  const known = knownSrc.get()
+  if (!list || !known) throw new Error('单词库还没读到')
+  if (n <= 0 || !active.length) return []
+  const books = await Promise.all(active.map(loadBook))
+  const picks = nextBookWords(books, active, new Set(list.map((e) => e.id)), known, n)
+  const now = Date.now()
+  const made: VocabEntry[] = []
+  for (const { book, text } of picks) {
+    const b = books.find((x) => x.id === book)!
+    const x = b.expressions?.[text]
+    let e: VocabEntry
+    if (x) e = fromExpression(x, now)
+    else {
+      const r = await lookup(text)
+      e = fromDict(text, r.status === 'found' ? r.entry : undefined, { type: 'book', at: now, book }, b.examples[text] ?? [], now)
+    }
+    saveEntry(e)
+    made.push(e)
+  }
+  return made
+}
