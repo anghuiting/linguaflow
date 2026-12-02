@@ -1,9 +1,13 @@
-// 第 1 期的第一步：只有 logo 和名字，确认部署流程通了（登入和导航在后面的步骤加上）
+import { onAuthStateChanged, type User } from 'firebase/auth'
+import { useEffect, useState } from 'react'
+import { auth } from './firebase'
+import Login from './pages/Login'
+
 export default function App() {
-  return (
-    <main className="flex min-h-dvh flex-col items-center justify-center gap-4">
-      <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" className="size-20" />
-      <h1 className="text-2xl font-semibold tracking-tight">LinguaFlow</h1>
-    </main>
-  )
+  // undefined：还不知道有没有登入（不先闪一下登入画面）
+  const [user, setUser] = useState<User | null | undefined>(undefined)
+  useEffect(() => onAuthStateChanged(auth, setUser), [])
+  if (user === undefined) return null
+  if (!user) return <Login />
+  return <p className="p-8">Signed in as {user.email}</p>
 }
