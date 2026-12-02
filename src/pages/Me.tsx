@@ -3,14 +3,16 @@ import { useEffect, useRef, useState } from 'react'
 import { auth } from '../firebase'
 import { IconSpeaker } from '../icons'
 import { backupName, makeBackup } from '../lib/backup'
+import { GeminiError, listModels, pickModel } from '../lib/gemini'
 import { speak } from '../lib/speech'
 import { SCHEMA_VERSION } from '../lib/version'
+import { saveAi, useAi } from '../store/ai'
 import { download } from '../store/core'
 import { useDays } from '../store/days'
 import { saveSettings, useSettings } from '../store/settings'
 import { useKnown, useVocab } from '../store/vocab'
 import type { Settings } from '../types'
-import { btnGhost, chip, field, glass } from '../ui'
+import { btnGhost, btnPrimary, chip, field, glass } from '../ui'
 
 function Row({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
   return (
@@ -79,6 +81,8 @@ export default function Me({ email, defaultName }: { email: string; defaultName:
         </Row>
       </div>
 
+      <GeminiSetup />
+
       <div className={glass + ' divide-y divide-white/70'}>
         <Row title="Export data" hint="下载一个备份档：全部的词、复习进度、设定、学习纪录">
           <button className={btnGhost + ' w-full'} onClick={exportData} disabled={!vocab || !known || !days}>
@@ -97,6 +101,57 @@ export default function Me({ email, defaultName }: { email: string; defaultName:
         <br />
         LinguaFlow · data v{SCHEMA_VERSION}
       </p>
+    </div>
+  )
+}
+
+// Gemini 钥匙：她自己在 AI Studio 建、自己贴；存之前先试一次，顺便选好模型
+function GeminiSetup() {
+  const ai = useAi()
+  const [key, setKey] = useState('')
+  const [state, setState] = useState<{ busy?: boolean; err?: string }>({})
+  async function save() {
+    setState({ busy: true })
+    try {
+      const model = pickModel(await listModels(key.trim()))
+      if (!model) return setState({ err: '这把钥匙找不到可以用的免费模型' })
+      saveAi({ key: key.trim(), model })
+      setKey('')
+      setState({})
+    } catch (e) {
+      setState({ err: e instanceof GeminiError ? e.message : '没办法确认这把钥匙，稍后再试' })
+    }
+  }
+  return (
+    <div className={glass + ' divide-y divide-white/70'}>
+      <Row title="AI (Gemini)" hint="读新闻时用来「翻译这段」，以后练口语也会用到。免费。">
+        {ai?.key ? (
+          <div className="flex items-center gap-2">
+            <p className="flex-1 text-sm">已设定 · {ai.model}</p>
+            <button className="rounded-full bg-pink-soft px-3.5 py-1.5 text-sm text-bad active:opacity-60" onClick={() => confirm('删掉 Gemini 钥匙？「翻译这段」会先不能用。') && saveAi({})}>
+              Remove
+            </button>
+          </div>
+        ) : (
+          <div className="space-y-2.5">
+            <p className="text-sm leading-relaxed">
+              1. 打开{' '}
+              <a className="font-semibold text-lav-deep underline" href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer">
+                aistudio.google.com/apikey
+              </a>
+              ，用你的 Google 账号按「Create API key」（建在没有绑信用卡的项目里，就不会被收费）
+              <br />
+              2. 复制那把钥匙，贴在下面
+            </p>
+            <input className={field} type="password" autoComplete="off" placeholder="Paste your API key" value={key} onChange={(e) => setKey(e.target.value)} aria-label="Gemini API key" />
+            {state.err && <p className="text-sm text-bad">{state.err}</p>}
+            <button className={btnPrimary + ' w-full'} onClick={save} disabled={!key.trim() || state.busy}>
+              {state.busy ? 'Checking…' : 'Save'}
+            </button>
+            <p className="text-xs text-muted">免费版的 Google 可能会用你翻译的内容改进它的产品。</p>
+          </div>
+        )}
+      </Row>
     </div>
   )
 }
