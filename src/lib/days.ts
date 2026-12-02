@@ -1,5 +1,6 @@
 // 每天的学习纪录：users/{uid}/days/{YYYY-MM}，每天一个栏位 DD: { minutes, reviews, learned }
-export type DayLog = { minutes: number; reviews: number; learned: number }
+// reads：读完几篇新闻（第 2 期加的，旧资料没有就是 0）
+export type DayLog = { minutes: number; reviews: number; learned: number; reads?: number }
 
 const pad = (n: number) => String(n).padStart(2, '0')
 export function dateKey(ms: number) {
@@ -11,7 +12,7 @@ const prevDay = (key: string) => {
   return dateKey(new Date(y, m - 1, d - 1).getTime())
 }
 
-export const studied = (d?: DayLog) => !!d && (d.reviews + d.learned > 0 || d.minutes >= 1)
+export const studied = (d?: DayLog) => !!d && (d.reviews + d.learned + (d.reads ?? 0) > 0 || d.minutes >= 1)
 
 // 连续天数：今天有学就从今天往回数；今天还没学就从昨天开始（早上打开时不会看到 0）
 export function streak(days: Record<string, DayLog>, today: string) {

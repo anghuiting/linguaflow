@@ -1,3 +1,4 @@
+import type { SourceId } from './lib/feeds'
 import type { Example } from './lib/dict'
 import type { Expression, Register } from './lib/expressions'
 // 底部导航的五页；me 是从 Home 右上角头像进去的
@@ -37,4 +38,22 @@ export type VocabEntry = {
   srs: Srs
   createdAt: number
   updatedAt: number
+}
+
+// 新闻：scripts/news.mjs 写进 users/{uid}/news/{id}；readAt、saved 是 App 写的
+export type Level = 'B1' | 'B2' | 'C1'
+export type News = {
+  id: string
+  source: SourceId
+  title: string
+  summary: string
+  url: string
+  published: number
+  fetchedAt: number
+  paragraphs: string[]
+  level: Level
+  words: number
+  minutes: number
+  readAt?: number
+  saved?: boolean
 }
