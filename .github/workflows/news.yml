@@ -1,0 +1,37 @@
+# 每 6 小时抓一次新闻，写进她的 Firestore（全文不进仓库）。脚本：scripts/news.mjs
+# log 只印数量（仓库是公开的）；钥匙在 Secret FIREBASE_SERVICE_ACCOUNT，uid 在 variable LF_UID
+name: News
+
+on:
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write
+
+concurrency:
+  group: news
+  cancel-in-progress: false
+
+jobs:
+  news:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: node scripts/news.mjs
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          LF_UID: ${{ vars.LF_UID }}
+      # 公开仓库 60 天没有动静，GitHub 会停掉排程；每次跑完重新启用一次，排程就不会停
+      - run: gh api -X PUT repos/${{ github.repository }}/actions/workflows/news.yml/enable
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}

@@ -65,6 +65,14 @@ describe('cleanParagraphs', () => {
   })
 })
 
+describe('cleanParagraphs 拿掉网站的提示和重复的标题', () => {
+  it("CNN 的「Something isn't loading」、和标题一样的段落", () => {
+    const body = 'Warren Buffett, the Oracle of Omaha, died on Tuesday at the age of 96, his company said.'
+    const title = 'Warren Buffett, legendary investor and philanthropist, dies at 96 in Omaha'
+    expect(cleanParagraphs(["Something isn't loading properly. Please check back later.", title, body], title)).toEqual([body])
+  })
+})
+
 describe('SOURCES', () => {
   it('BBC、NPR 用 RSS，CNN 用首页', () => {
     expect(SOURCES.bbc.feeds?.length).toBeGreaterThan(0)

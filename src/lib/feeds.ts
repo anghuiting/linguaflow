@@ -66,10 +66,10 @@ export function articleId(url: string): string {
   return h.toString(16).padStart(16, '0')
 }
 
-// 抽出来的段落：拿掉太短的（图片说明）、全部大写的、订阅和广告、重复的
-const JUNK = /^(sign up|get our|read more|watch:|image source|copyright)/i
-export function cleanParagraphs(ps: string[]): string[] {
-  const seen = new Set<string>()
+// 抽出来的段落：拿掉太短的（图片说明）、全部大写的、订阅和广告、网站的提示、和标题一样的、重复的
+const JUNK = /^(sign up|get our|read more|watch:|image source|copyright|something isn.t loading)/i
+export function cleanParagraphs(ps: string[], title = ''): string[] {
+  const seen = new Set<string>([title.replace(/\s+/g, ' ').trim()])
   return ps
     .map((p) => p.replace(/\s+/g, ' ').trim())
     .filter((p) => {
