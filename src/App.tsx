@@ -1,6 +1,7 @@
 import { onAuthStateChanged, type User } from 'firebase/auth'
 import { useEffect, useState, type ReactNode } from 'react'
 import { auth } from './firebase'
+import { authChanged } from './store/core'
 import { Logo, NAV_ICONS } from './icons'
 import Login from './pages/Login'
 import Soon from './pages/Soon'
@@ -19,7 +20,14 @@ const TITLES: Record<Page, string> = { home: 'Home', watch: 'Watch', read: 'Read
 export default function App() {
   // undefined：还不知道有没有登入（不先闪一下登入画面）
   const [user, setUser] = useState<User | null | undefined>(undefined)
-  useEffect(() => onAuthStateChanged(auth, setUser), [])
+  useEffect(
+    () =>
+      onAuthStateChanged(auth, (u) => {
+        authChanged(!!u)
+        setUser(u)
+      }),
+    [],
+  )
   if (user === undefined) return null
   if (!user) return <Login />
   return <Shell email={user.email ?? ''} />

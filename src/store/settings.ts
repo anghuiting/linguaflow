@@ -1,0 +1,13 @@
+import { onSnapshot } from 'firebase/firestore'
+import { DEFAULT_SETTINGS, withDefaults } from '../lib/settings'
+import type { Settings } from '../types'
+import { meta, shared, useShared, writeFields } from './core'
+
+// 设定存在 users/{uid}/meta/settings；读回来先补上预设值
+const src = shared<Settings>((set, err) => onSnapshot(meta('settings'), (s) => set(withDefaults(s.data())), err))
+
+// 资料还没到时用预设值（画面不用等）
+export const useSettings = (): Settings => useShared(src) ?? DEFAULT_SETTINGS
+
+// 只写给到的栏位
+export const saveSettings = (p: Partial<Settings>) => writeFields(meta('settings'), Object.entries(p).map(([k, v]) => ({ path: [k], value: v })))
