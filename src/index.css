@@ -1,14 +1,44 @@
 @import 'tailwindcss';
 
-/* 外观见 docs/mockups/2026-12-02-nav-icons.html：淡紫到粉的渐变底、半透明白卡片、选中的用黑色。字全部用手机自带的 */
+/* 外观见 docs/mockups/2026-12-02-nav-icons.html：淡紫到粉的渐变底、半透明白卡片、选中的用黑色。
+   颜色只写在这里（ui.test.ts 会检查 .tsx 里没有写死的颜色）；字全部用手机自带的 */
 @theme {
   --color-ink: #16141a;
+  --color-muted: #6f6b78;
+  --color-lav: #b9b0f0;
+  --color-lav-soft: #ece8fc;
+  --color-lav-deep: #6a5fd0;
+  --color-pink: #f4b3cb;
+  --color-pink-soft: #fbe4ee;
+  --color-blk: #141317;
+  --color-on-blk: #ffffff;
+  --color-paper: #fbf9fe;
+  --color-glass: rgb(255 255 255 / 0.72);
+  --color-glass-edge: rgb(255 255 255 / 0.9);
+  --color-good: #2e7d57;
+  --color-bad: #b4474f;
+  --color-scrim: rgb(22 20 26 / 0.25);
+  --shadow-glass: 0 6px 20px rgb(120 100 160 / 0.08);
+  --shadow-float: 0 8px 24px rgb(120 100 160 / 0.15);
+  --radius-card: 22px;
   --font-sans: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Helvetica Neue', 'Microsoft YaHei', sans-serif;
 }
 
+html {
+  /* 整页的底（卷到最上、最下时露出来的也是同一个颜色，不会有一条白边） */
+  background: #e4dff7;
+}
 body {
   margin: 0;
+  min-height: 100dvh;
   color: var(--color-ink);
   background: linear-gradient(165deg, #e4dff7 0%, #efe5f4 55%, #f8e2ec 100%) fixed;
   -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* 按下去只变淡，不出现灰色方块 */
+button,
+a {
+  -webkit-tap-highlight-color: transparent;
 }

@@ -1,7 +1,20 @@
 import { onAuthStateChanged, type User } from 'firebase/auth'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { auth } from './firebase'
+import { Logo, NAV_ICONS } from './icons'
 import Login from './pages/Login'
+import Soon from './pages/Soon'
+import type { NavPage, Page } from './types'
+import { ErrorBoundary, pageTitle, useBack } from './ui'
+
+const NAV: { id: NavPage; label: string }[] = [
+  { id: 'home', label: 'Home' },
+  { id: 'watch', label: 'Watch' },
+  { id: 'read', label: 'Read' },
+  { id: 'speak', label: 'Speak' },
+  { id: 'words', label: 'Words' },
+]
+const TITLES: Record<Page, string> = { home: 'Home', watch: 'Watch', read: 'Read', speak: 'Speak', words: 'Words', me: 'Me' }
 
 export default function App() {
   // undefined：还不知道有没有登入（不先闪一下登入画面）
@@ -9,5 +22,77 @@ export default function App() {
   useEffect(() => onAuthStateChanged(auth, setUser), [])
   if (user === undefined) return null
   if (!user) return <Login />
-  return <p className="p-8">Signed in as {user.email}</p>
+  return <Shell email={user.email ?? ''} />
+}
+
+function Shell({ email }: { email: string }) {
+  const [page, setPage] = useState<Page>('home')
+  // 不在 Home 时按手机返回键回 Home
+  useBack(() => setPage('home'), page !== 'home')
+  const go = (p: Page) => {
+    setPage(p)
+    scrollTo(0, 0)
+  }
+
+  const body: Record<Page, ReactNode> = {
+    home: <p className="text-muted">Home（第 1 期稍后完成）</p>,
+    watch: <Soon page="watch" />,
+    read: <Soon page="read" />,
+    speak: <Soon page="speak" />,
+    words: <p className="text-muted">Words（第 1 期稍后完成）</p>,
+    me: <p className="text-muted">Me（第 1 期稍后完成）</p>,
+  }
+
+  return (
+    <div className="md:flex">
+      {/* 电脑：左边一列图标 */}
+      <nav className="sticky top-0 hidden h-dvh w-20 shrink-0 flex-col items-center gap-3 py-6 md:flex" aria-label="Main">
+        <Logo size={40} />
+        <div className="mt-6 flex flex-col gap-2">
+          {NAV.map((n) => (
+            <NavButton key={n.id} id={n.id} label={n.label} on={page === n.id} go={go} />
+          ))}
+        </div>
+      </nav>
+
+      <main className="mx-auto w-full max-w-2xl px-4 pt-[calc(env(safe-area-inset-top)+20px)] pb-[calc(env(safe-area-inset-bottom)+100px)] md:pb-10">
+        <header className="mb-5 flex items-center gap-2">
+          {page === 'home' ? <Logo /> : <h1 className={pageTitle}>{TITLES[page]}</h1>}
+          <div className="flex-1" />
+          <button
+            onClick={() => go('me')}
+            aria-label="Me"
+            className="flex size-9 items-center justify-center rounded-xl border border-glass-edge bg-glass text-sm font-semibold text-lav-deep uppercase active:opacity-60"
+          >
+            {email.slice(0, 1) || '·'}
+          </button>
+        </header>
+        <ErrorBoundary key={page}>{body[page]}</ErrorBoundary>
+      </main>
+
+      {/* 手机：底部浮起来的白色圆角栏，只有图标 */}
+      <nav
+        className="fixed inset-x-3.5 bottom-[calc(env(safe-area-inset-bottom)+12px)] z-20 flex h-[58px] items-center justify-around rounded-[22px] bg-glass shadow-float backdrop-blur-md md:hidden"
+        aria-label="Main"
+      >
+        {NAV.map((n) => (
+          <NavButton key={n.id} id={n.id} label={n.label} on={page === n.id} go={go} />
+        ))}
+      </nav>
+    </div>
+  )
+}
+
+function NavButton({ id, label, on, go }: { id: NavPage; label: string; on: boolean; go: (p: Page) => void }) {
+  const Icon = NAV_ICONS[id]
+  return (
+    <button
+      onClick={() => go(id)}
+      aria-label={label}
+      aria-current={on ? 'page' : undefined}
+      className={`flex size-[42px] items-center justify-center rounded-[15px] active:opacity-60 ${on ? 'bg-blk text-on-blk' : 'text-muted'}`}
+    >
+      <Icon className="size-[22px]" />
+    </button>
+  )
 }
