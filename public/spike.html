@@ -1,0 +1,135 @@
+<!doctype html>
+<!-- 第 0 步的手机小试验（暂时的，第 1 期结束前删掉）。每个按钮按下去，结果直接写在按钮下面 -->
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-title" content="LF Test" />
+<link rel="apple-touch-icon" href="/linguaflow/apple-touch-icon.png" />
+<title>LinguaFlow 手机测试</title>
+<style>
+  body { margin:0; padding:20px 16px 60px; font-family:-apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif; color:#16141a;
+         background:linear-gradient(165deg,#e4dff7 0%,#efe5f4 55%,#f8e2ec 100%) fixed; }
+  h1 { font-size:22px; margin:0 0 4px; }
+  .mode { font-size:13px; color:#6f6b78; margin-bottom:16px; }
+  section { background:rgba(255,255,255,.75); border-radius:20px; padding:14px; margin-bottom:12px; }
+  h2 { font-size:16px; margin:0 0 4px; }
+  p.hint { font-size:13px; color:#6f6b78; margin:0 0 10px; }
+  button, a.btn { display:block; width:100%; box-sizing:border-box; text-align:center; text-decoration:none; font-size:15px; font-weight:600;
+                  background:#141317; color:#fff; border:0; border-radius:14px; padding:12px; margin-top:8px; }
+  button:active, a.btn:active { opacity:.6; }
+  .out { font-size:13px; margin-top:8px; white-space:pre-wrap; word-break:break-word; color:#4b3fb8; }
+</style>
+</head>
+<body>
+<h1>手机测试</h1>
+<div class="mode" id="mode"></div>
+
+<section>
+  <h2>1. 欧路词典</h2>
+  <p class="hint">一个一个按，看哪一个会打开欧路并查 hello。打得开的请记下是第几个。</p>
+  <a class="btn" href="eudic://dict/hello">① eudic://dict/hello</a>
+  <a class="btn" href="eudic://x-callback-url/searchword?word=hello">② eudic://x-callback-url/…</a>
+  <a class="btn" href="eudicapp://dict/hello">③ eudicapp://dict/hello</a>
+</section>
+
+<section>
+  <h2>2. 分享给欧路</h2>
+  <p class="hint">按下去会出现分享面板，看看里面有没有欧路，选了以后会不会查 hello。</p>
+  <button id="share">分享 hello</button>
+  <div class="out" id="shareOut"></div>
+</section>
+
+<section>
+  <h2>3. 朗读的声音</h2>
+  <p class="hint">听听看美式和英式的声音自然吗。下面会列出手机上所有英文声音。</p>
+  <button id="sayUS">美式念一句</button>
+  <button id="sayUK">英式念一句</button>
+  <div class="out" id="voices"></div>
+</section>
+
+<section>
+  <h2>4. 说英文变成文字</h2>
+  <p class="hint">按下去后说一句英文，例如 "I can't figure out what he's saying."</p>
+  <button id="listen">开始听</button>
+  <div class="out" id="listenOut"></div>
+</section>
+
+<section>
+  <h2>5. 录音</h2>
+  <p class="hint">按下去会录 3 秒，然后自动播放给你听。</p>
+  <button id="rec">录 3 秒</button>
+  <div class="out" id="recOut"></div>
+</section>
+
+<script>
+  const $ = (id) => document.getElementById(id)
+  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone
+  $('mode').textContent = (standalone ? '现在是：加到主画面的 App' : '现在是：浏览器') + ' · ' + navigator.userAgent.replace(/^Mozilla\/5\.0 /, '')
+
+  $('share').onclick = async () => {
+    if (!navigator.share) return ($('shareOut').textContent = '这个浏览器不支援分享')
+    try { await navigator.share({ text: 'hello' }); $('shareOut').textContent = '分享面板打开了（选了哪个 App 我们看不到）' }
+    catch (e) { $('shareOut').textContent = '分享取消或失败：' + e.name }
+  }
+
+  const SENTENCE = "I can't figure out what he's saying."
+  const listVoices = () => {
+    const v = speechSynthesis.getVoices().filter((x) => x.lang.replace('_', '-').startsWith('en'))
+    $('voices').textContent = v.length ? v.map((x) => `${x.lang}  ${x.name}${x.localService ? '' : '（网路）'}`).join('\n') : '（还没读到声音，按一下上面的按钮再看）'
+  }
+  speechSynthesis.onvoiceschanged = listVoices
+  listVoices()
+  const pick = (lang) => {
+    const v = speechSynthesis.getVoices().filter((x) => x.lang.replace('_', '-') === lang)
+    return v.find((x) => /Premium/.test(x.name)) || v.find((x) => /Enhanced/.test(x.name)) || v.find((x) => /Google/.test(x.name)) || v[0]
+  }
+  const say = (lang) => {
+    speechSynthesis.cancel()
+    const u = new SpeechSynthesisUtterance(SENTENCE)
+    u.lang = lang
+    const v = pick(lang)
+    if (v) u.voice = v
+    speechSynthesis.speak(u)
+    listVoices()
+    $('voices').textContent = `用的声音：${v ? v.name : '（预设）'}\n\n` + $('voices').textContent
+  }
+  $('sayUS').onclick = () => say('en-US')
+  $('sayUK').onclick = () => say('en-GB')
+
+  $('listen').onclick = () => {
+    const R = window.SpeechRecognition || window.webkitSpeechRecognition
+    if (!R) return ($('listenOut').textContent = '这个浏览器没有语音转文字功能')
+    const r = new R()
+    r.lang = 'en-US'
+    r.interimResults = true
+    $('listenOut').textContent = '在听…'
+    r.onresult = (e) => ($('listenOut').textContent = '听到：' + [...e.results].map((x) => x[0].transcript).join(' '))
+    r.onerror = (e) => ($('listenOut').textContent = '出错：' + e.error)
+    r.onend = () => ($('listenOut').textContent += '\n（结束）')
+    try { r.start() } catch (e) { $('listenOut').textContent = '开不了：' + e.message }
+  }
+
+  $('rec').onclick = async () => {
+    try {
+      const s = await navigator.mediaDevices.getUserMedia({ audio: true })
+      const m = new MediaRecorder(s)
+      const parts = []
+      m.ondataavailable = (e) => parts.push(e.data)
+      m.onstop = () => {
+        s.getTracks().forEach((t) => t.stop())
+        const a = new Audio(URL.createObjectURL(new Blob(parts, { type: m.mimeType })))
+        a.play()
+        $('recOut').textContent = '录好了，正在播放（格式 ' + m.mimeType + '）'
+      }
+      m.start()
+      $('recOut').textContent = '录音中… 3 秒'
+      setTimeout(() => m.stop(), 3000)
+    } catch (e) {
+      $('recOut').textContent = '录不了：' + e.name + ' ' + e.message
+    }
+  }
+</script>
+</body>
+</html>

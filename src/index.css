@@ -1,0 +1,14 @@
+@import 'tailwindcss';
+
+/* 外观见 docs/mockups/2026-12-02-nav-icons.html：淡紫到粉的渐变底、半透明白卡片、选中的用黑色。字全部用手机自带的 */
+@theme {
+  --color-ink: #16141a;
+  --font-sans: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Helvetica Neue', 'Microsoft YaHei', sans-serif;
+}
+
+body {
+  margin: 0;
+  color: var(--color-ink);
+  background: linear-gradient(165deg, #e4dff7 0%, #efe5f4 55%, #f8e2ec 100%) fixed;
+  -webkit-font-smoothing: antialiased;
+}
