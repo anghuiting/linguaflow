@@ -8,8 +8,9 @@
 
 - **Words**：三本词书（American Expressions 169 条、IELTS、TOEFL），先「过筛」把认识的划掉；每天复习（选择题、自己想、打字、例句填空），答错的这一轮会再出现；随手记（看剧时听到不会的打进来查）；单词库搜索和筛选。
 - **查词**：词典整本在 App 里（查过的字母会存起来，之后没网也能查），有美式 / 英式发音、「用欧路查」。
-- **Home**：今日目标（分钟）、连续天数、今天要复习的、每日一句口语。
-- **Me**：称呼、每日目标、每天新词数、口音、导出备份、登出。
+- **Read**（第 2 期）：每 6 小时自动更新的 BBC、CNN、NPR 新闻（最近 3 天），点任何一个字都能查、存词连同那一句和文章连结，看不懂的段落可以用 Gemini 翻译。
+- **Home**：今日目标（分钟）、连续天数、今天要复习的、今天比较容易的一篇新闻、每日一句口语。
+- **Me**：称呼、每日目标、每天新词数、口音、Gemini 钥匙、导出备份、登出。
 
 ## 用到的东西
 
@@ -19,6 +20,8 @@
 | 资料和登入 | Firebase（Firestore + Authentication），Spark 免费方案 | 免费 |
 | 词典 | ECDICT（MIT），`scripts/build-dict.mjs` 产生 `public/dict/` | 免费 |
 | 例句 | Tatoeba（CC BY 2.0 FR），每句保留出处 | 免费 |
+| 新闻 | GitHub Actions 排程（`scripts/news.mjs`），写进自己的 Firestore | 免费 |
+| 翻译 | Gemini 免费额度，用自己的钥匙 | 免费 |
 
 没有付费服务，没有自己的域名。
 
@@ -28,7 +31,9 @@
 
 - `vocab/{vocabId}`：单词库，每个词一份（所有模块共用）；`vocabId` 是小写、弯引号换成直的英文再编码
 - `meta/settings`：设定；`meta/known`：过筛时认识的词
-- `days/{YYYY-MM}`：每天的学习分钟、复习数、新学数
+- `days/{YYYY-MM}`：每天的学习分钟、复习数、新学数、读完几篇
+- `news/{id}`：新闻（排程写的，4 天后自动删掉，收藏的留着；全文只在这里，不进仓库；拿不到全文的只存摘要和连结）
+- `meta/ai`：Gemini 钥匙和模型
 
 ## 重新产生词典
 
@@ -37,3 +42,7 @@
 ## 备份
 
 Me → Export data 下载一个 JSON 档（全部的词、复习进度、设定、学习纪录），带 `app: 'linguaflow'` 和 `schemaVersion`。
+
+## 新闻排程
+
+`.github/workflows/news.yml` 每 6 小时跑 `scripts/news.mjs`。要两样设定：Secret `FIREBASE_SERVICE_ACCOUNT`（Firebase 后台 Service accounts 产生的钥匙 JSON）和 variable `LF_UID`（她的账号 uid）。本机检查：`node scripts/news.mjs --dry --show`（不写资料库，印出标题、难度和前三段）。

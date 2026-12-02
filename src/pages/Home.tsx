@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
-import { IconCheck, IconFlame, IconSpeaker, IconWords } from '../icons'
+import { IconCheck, IconFlame, IconRead, IconSpeaker, IconWords } from '../icons'
+import { SOURCES } from '../lib/feeds'
+import { easiestUnread } from '../lib/newsList'
 import { loadBook } from '../lib/books'
 import { dateKey, expressionOfDay, streak } from '../lib/days'
 import { KIND_ZH, REGISTER_ZH, type Expression } from '../lib/expressions'
@@ -8,6 +10,7 @@ import { speak } from '../lib/speech'
 import { startOfDay } from '../lib/srs'
 import { vocabId } from '../lib/vocab'
 import { useDays } from '../store/days'
+import { useNews } from '../store/news'
 import { useSettings } from '../store/settings'
 import { addFromSource, useVocab } from '../store/vocab'
 import { glass, Loading } from '../ui'
@@ -16,9 +19,10 @@ import { glass, Loading } from '../ui'
 const greeting = (h: number) => (h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening')
 
 // 首页：今日目标、连续天数、今天要做的、每日一句口语（照 docs/mockups/2026-12-02-nav-icons.png 左边）
-export default function Home({ name, onReview }: { name: string; onReview: () => void }) {
+export default function Home({ name, onReview, onRead }: { name: string; onReview: () => void; onRead: (id?: string) => void }) {
   const vocab = useVocab()
   const days = useDays()
+  const news = useNews()
   const settings = useSettings()
   const [expr, setExpr] = useState<Expression | null>(null)
   const today = dateKey(Date.now())
@@ -39,6 +43,10 @@ export default function Home({ name, onReview }: { name: string; onReview: () =>
   const fresh = deckFresh(vocab, budget).length + (settings.books.length ? toIntroduce(budget, vocab) : 0)
   const reviewDone = due === 0 && fresh === 0
   const st = streak(days, today)
+  // 今天比较容易的一篇（没有新闻时不显示这一行）；今天读完一篇就打勾
+  const pick = easiestUnread(news ?? [], now)
+  const readDone = (days[today]?.reads ?? 0) > 0
+  const readNext = !readDone && reviewDone
   const R = 25
   const C = 2 * Math.PI * R
 
@@ -87,6 +95,22 @@ export default function Home({ name, onReview }: { name: string; onReview: () =>
             <span className={`block text-xs ${reviewDone ? 'text-muted' : 'text-on-blk/70'}`}>{reviewDone ? '今天都复习完了' : `${due} 个到期 · ${fresh} 个新词`}</span>
           </span>
         </button>
+        {(pick || readDone) && (
+          <button
+            onClick={() => onRead(readDone ? undefined : pick?.id)}
+            className={`mt-2 flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left active:opacity-60 ${readNext ? 'bg-blk text-on-blk shadow-float' : glass}`}
+          >
+            <span className={`flex size-8 shrink-0 items-center justify-center rounded-xl ${readDone ? 'bg-lav-soft text-lav-deep' : readNext ? 'bg-on-blk text-blk' : 'bg-on-blk text-ink'}`}>
+              {readDone ? <IconCheck className="size-4" /> : <IconRead className="size-4" />}
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-sm font-semibold">{readDone ? 'Read' : pick!.title}</span>
+              <span className={`block text-xs ${readNext ? 'text-on-blk/70' : 'text-muted'}`}>
+                {readDone ? '今天读过新闻了' : `${SOURCES[pick!.source].name} · ${pick!.level} · ${pick!.minutes} min`}
+              </span>
+            </span>
+          </button>
+        )}
       </div>
 
       {expr && <ExpressionOfDay x={expr} saved={vocab.some((e) => e.id === vocabId(expr.text))} accent={settings.accent} />}

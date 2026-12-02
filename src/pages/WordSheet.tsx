@@ -13,14 +13,15 @@ import type { Accent, Source, VocabEntry } from '../types'
 import { btnGhost, btnPrimary, chip, field, glass, Loading, Sheet } from '../ui'
 
 // 查词面板：任何页面都可以叫 openWord('arrived', 来源) 打开（Words、以后的 Read、Watch 都用这一个）
-type Open = { text: string; source?: Omit<Source, 'at'>; examples?: Example[] }
+// phrases：从文章点进来时，这个字前后可能组成的短语（figure out、give up），查得到的会显示成按钮
+type Open = { text: string; source?: Omit<Source, 'at'>; examples?: Example[]; phrases?: string[] }
 let current: Open | null = null
 const listeners = new Set<() => void>()
 const set = (o: Open | null) => {
   current = o
   listeners.forEach((l) => l())
 }
-export const openWord = (text: string, source?: Omit<Source, 'at'>, examples?: Example[]) => set({ text, source, examples })
+export const openWord = (text: string, source?: Omit<Source, 'at'>, examples?: Example[], phrases?: string[]) => set({ text, source, examples, phrases })
 const subscribe = (l: () => void) => {
   listeners.add(l)
   return () => {
@@ -31,7 +32,7 @@ const subscribe = (l: () => void) => {
 export function WordSheetHost() {
   const open = useSyncExternalStore(subscribe, () => current)
   if (!open) return null
-  return <WordSheet key={open.text} open={open} onClose={() => set(null)} onLookup={(text) => set({ ...open, text })} />
+  return <WordSheet key={open.text} open={open} onClose={() => set(null)} onLookup={(text) => set({ ...open, text, phrases: undefined })} />
 }
 
 function SpeakButtons({ text }: { text: string }) {
@@ -56,6 +57,20 @@ function WordSheet({ open, onClose, onLookup }: { open: Open; onClose: () => voi
   // 口语表达书里的一条（under the weather、YOLO…）：词典没有，但书里有完整的意思、场合和对话
   const [x, setX] = useState<Expression | undefined>()
   const [saved, setSaved] = useState(false)
+  // 查得到的短语（词典或口语表达书里有的）
+  const [phrases, setPhrases] = useState<string[]>([])
+  useEffect(() => {
+    let alive = true
+    Promise.all(
+      (open.phrases ?? []).map(async (p) => {
+        const [r, e] = await Promise.all([lookup(p), expressionFor(p)])
+        return r.status === 'found' && r.entry.w.includes(' ') ? r.entry.w : e ? e.text : null
+      }),
+    ).then((l) => alive && setPhrases([...new Set(l.filter((x): x is string => !!x))]))
+    return () => {
+      alive = false
+    }
+  }, [open.phrases])
 
   useEffect(() => {
     let alive = true
@@ -116,6 +131,16 @@ function WordSheet({ open, onClose, onLookup }: { open: Open; onClose: () => voi
             </div>
             <SpeakButtons text={word} />
           </div>
+
+          {phrases.length > 0 && (
+            <div className="flex flex-wrap gap-2">
+              {phrases.map((p) => (
+                <button key={p} className={chip(false) + ' text-lav-deep'} onClick={() => onLookup(p)}>
+                  Phrase: {p}
+                </button>
+              ))}
+            </div>
+          )}
 
           {meaning && (
             <div className={glass + ' space-y-1.5 p-4'}>

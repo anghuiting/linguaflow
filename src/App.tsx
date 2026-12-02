@@ -8,6 +8,7 @@ import Home from './pages/Home'
 import Login from './pages/Login'
 import Me from './pages/Me'
 import Soon from './pages/Soon'
+import Read from './pages/Read'
 import Words from './pages/Words'
 import { WordSheetHost } from './pages/WordSheet'
 import type { NavPage, Page } from './types'
@@ -49,10 +50,13 @@ function Shell({ email }: { email: string }) {
   const name = settings.name ?? nameOf(email)
   // 从 Home 点 Review：进 Words 直接打开复习
   const [wordsStart, setWordsStart] = useState<'home' | 'review'>('home')
+  // 从 Home 点「今天比较容易的一篇」：进 Read 直接打开那篇
+  const [readOpen, setReadOpen] = useState<string | undefined>()
   // 不在 Home 时按手机返回键回 Home
   useBack(() => setPage('home'), page !== 'home')
   const go = (p: Page) => {
     setWordsStart('home')
+    setReadOpen(undefined)
     setPage(p)
     scrollTo(0, 0)
   }
@@ -65,10 +69,14 @@ function Shell({ email }: { email: string }) {
           go('words')
           setWordsStart('review')
         }}
+        onRead={(id) => {
+          go('read')
+          setReadOpen(id)
+        }}
       />
     ),
     watch: <Soon page="watch" />,
-    read: <Soon page="read" />,
+    read: <Read open={readOpen} />,
     speak: <Soon page="speak" />,
     words: <Words start={wordsStart} />,
     me: <Me email={email} defaultName={nameOf(email)} />,

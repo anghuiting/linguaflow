@@ -90,8 +90,12 @@ async function find(key: string, load: (k: string) => Promise<Shard>): Promise<{
   return { found, shard }
 }
 
+// 缩写：U.S. 拿掉点会变成 us（我们），要另外对应
+const ALIAS: Record<string, string> = { 'u.s': 'usa', 'u.s.a': 'usa', 'u.k': 'uk' }
+
 export async function lookup(text: string, load: (k: string) => Promise<Shard> = loadShard): Promise<Lookup> {
-  const key = normalize(text)
+  const n = normalize(text)
+  const key = ALIAS[n.replace(/'s$/, '').replace(/\.+$/, '')] ?? n
   if (!key) return { status: 'missing', suggestions: [] }
   try {
     const { found, shard } = await find(key, load)
