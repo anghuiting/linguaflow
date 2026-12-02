@@ -25,3 +25,11 @@ describe('withDefaults', () => {
     expect(withDefaults({ accent: 'au' }).accent).toBe('us')
   })
 })
+
+describe('称呼', () => {
+  it('有写就用，空白或不是字串就没有', () => {
+    expect(withDefaults({ name: ' Eleanor ' }).name).toBe('Eleanor')
+    expect(withDefaults({ name: '  ' }).name).toBeUndefined()
+    expect(withDefaults({ name: 3 }).name).toBeUndefined()
+  })
+})

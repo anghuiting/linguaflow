@@ -8,7 +8,9 @@ const BOOKS: BookId[] = ['ielts', 'toefl', 'expressions']
 export function withDefaults(raw: unknown): Settings {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
   const d = DEFAULT_SETTINGS
+  const name = typeof r.name === 'string' && r.name.trim() ? r.name.trim() : undefined
   return {
+    ...(name ? { name } : {}),
     dailyGoal: GOALS.includes(r.dailyGoal as never) ? (r.dailyGoal as Settings['dailyGoal']) : d.dailyGoal,
     newPerDay: typeof r.newPerDay === 'number' && Number.isFinite(r.newPerDay) ? Math.min(50, Math.max(0, Math.round(r.newPerDay))) : d.newPerDay,
     accent: r.accent === 'uk' || r.accent === 'us' ? r.accent : d.accent,

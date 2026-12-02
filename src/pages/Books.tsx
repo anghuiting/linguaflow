@@ -36,7 +36,7 @@ export default function Books({ onTriage }: { onTriage: (book: BookId) => void }
       <div className={glass + ' p-4'}>
         <p className="font-semibold">New words per day</p>
         <p className="mt-0.5 text-sm text-muted">每天从打开的词书里拿几个新词（随手记的不算在内）</p>
-        <div className="mt-3 flex gap-2">
+        <div className="mt-3 flex flex-wrap gap-2">
           {[5, 10, 15, 20].map((n) => (
             <button key={n} className={chip(settings.newPerDay === n)} onClick={() => saveSettings({ newPerDay: n })}>
               {n}

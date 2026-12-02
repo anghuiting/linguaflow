@@ -2,9 +2,11 @@ import { onAuthStateChanged, type User } from 'firebase/auth'
 import { useEffect, useState, type ReactNode } from 'react'
 import { auth } from './firebase'
 import { authChanged } from './store/core'
+import { useSettings } from './store/settings'
 import { Logo, NAV_ICONS } from './icons'
 import Home from './pages/Home'
 import Login from './pages/Login'
+import Me from './pages/Me'
 import Soon from './pages/Soon'
 import Words from './pages/Words'
 import { WordSheetHost } from './pages/WordSheet'
@@ -43,6 +45,8 @@ export default function App() {
 
 function Shell({ email }: { email: string }) {
   const [page, setPage] = useState<Page>('home')
+  const settings = useSettings()
+  const name = settings.name ?? nameOf(email)
   // 从 Home 点 Review：进 Words 直接打开复习
   const [wordsStart, setWordsStart] = useState<'home' | 'review'>('home')
   // 不在 Home 时按手机返回键回 Home
@@ -56,7 +60,7 @@ function Shell({ email }: { email: string }) {
   const body: Record<Page, ReactNode> = {
     home: (
       <Home
-        name={nameOf(email)}
+        name={name}
         onReview={() => {
           go('words')
           setWordsStart('review')
@@ -67,7 +71,7 @@ function Shell({ email }: { email: string }) {
     read: <Soon page="read" />,
     speak: <Soon page="speak" />,
     words: <Words start={wordsStart} />,
-    me: <p className="text-muted">Me（第 1 期稍后完成）</p>,
+    me: <Me email={email} defaultName={nameOf(email)} />,
   }
 
   return (
@@ -91,7 +95,7 @@ function Shell({ email }: { email: string }) {
             aria-label="Me"
             className="flex size-9 items-center justify-center rounded-xl border border-glass-edge bg-glass text-sm font-semibold text-lav-deep uppercase active:opacity-60"
           >
-            {email.slice(0, 1) || '·'}
+            {name.slice(0, 1) || '·'}
           </button>
         </header>
         <ErrorBoundary key={page}>{body[page]}</ErrorBoundary>
