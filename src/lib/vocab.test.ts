@@ -3,7 +3,7 @@ import type { Source, VocabEntry } from '../types'
 import type { DictEntry } from './dict'
 import type { Expression } from './expressions'
 import { newSrs } from './srs'
-import { dashboard, fromDict, fromExpression, mergeSource, sourceKey, validCapture, vocabId } from './vocab'
+import { dashboard, fromDict, fromExpression, mergeSource, normalizeEntry, sourceKey, validCapture, vocabId } from './vocab'
 
 const now = new Date(2026, 11, 2, 15, 0).getTime()
 const DAY = 86_400_000
@@ -96,5 +96,34 @@ describe('dashboard', () => {
       mk('d', { state: 'review', interval: 30, due: now - 1 }),
     ]
     expect(dashboard(list, new Set(['x', 'y']), now)).toEqual({ total: 4, fresh: 1, learning: 2, due: 2, mastered: 1, known: 2 })
+  })
+})
+
+describe('normalizeEntry（从 Firestore 读回来）', () => {
+  it('没有 text 的残缺文档（另一台删掉后又被改到）丢掉', () => {
+    expect(normalizeEntry({ srs: { state: 'review' }, updatedAt: 5 }, 'x')).toBeNull()
+  })
+  it('新建时没写 srs：当作新词；缺的清单补空的', () => {
+    const e = normalizeEntry({ text: 'issue', kind: 'word', createdAt: 7, updatedAt: 7 }, 'issue')!
+    expect(e.srs).toEqual(newSrs(7))
+    expect(e).toMatchObject({ id: 'issue', zh: [], en: [], examples: [], sources: [] })
+  })
+  it('完整的原样回来', () => {
+    const full = fromDict('figure out', d, src, [], now)
+    const { id, ...raw } = full
+    expect(normalizeEntry(raw, id)).toEqual(full)
+  })
+})
+
+describe('fromExpression 带过过时、对话里的样子、词典的意思', () => {
+  const x: Expression = { id: 'bet', text: 'bet', kind: 'slang', zh: '好啊，没问题', en: 'okay; sure', register: 'friends', dialogue: [{ who: 'A', line: 'Seven?' }, { who: 'B', line: 'Bet.' }], similar: ['deal'], dated: true, match: 'Bet' }
+  it('dated、match 存到词条上', () => {
+    expect(fromExpression(x, now)).toMatchObject({ dated: true, match: 'Bet' })
+  })
+  it('词典也有这个字时，口语意思在前、词典意思接在后面（最多两行）', () => {
+    const dict: DictEntry = { w: 'bet', zh: ['v. 打赌', 'n. 赌注', '[网络] 下注'], en: ['n. the act of gambling'], tags: [], ipa: 'bet' }
+    const e = fromExpression(x, now, dict)
+    expect(e.zh).toEqual(['好啊，没问题', 'v. 打赌', 'n. 赌注'])
+    expect(e.ipa).toBe('bet')
   })
 })

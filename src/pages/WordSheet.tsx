@@ -1,15 +1,16 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { IconCheck, IconSpeaker } from '../icons'
 import { lookup, type Example, type Lookup } from '../lib/dict'
+import type { Expression } from '../lib/expressions'
 import { REGISTER_ZH } from '../lib/expressions'
 import { canOpenEudic, openEudic } from '../lib/eudic'
 import { speak } from '../lib/speech'
 import { isMastered } from '../lib/srs'
 import { vocabId } from '../lib/vocab'
 import { useSettings } from '../store/settings'
-import { addFromSource, removeEntry, saveEntry, useVocab } from '../store/vocab'
+import { addFromSource, expressionFor, fillMeaning, removeEntry, saveEntry, useVocab } from '../store/vocab'
 import type { Accent, Source, VocabEntry } from '../types'
-import { btnGhost, btnPrimary, chip, glass, Loading, Sheet } from '../ui'
+import { btnGhost, btnPrimary, chip, field, glass, Loading, Sheet } from '../ui'
 
 // 查词面板：任何页面都可以叫 openWord('arrived', 来源) 打开（Words、以后的 Read、Watch 都用这一个）
 type Open = { text: string; source?: Omit<Source, 'at'>; examples?: Example[] }
@@ -52,11 +53,17 @@ function WordSheet({ open, onClose, onLookup }: { open: Open; onClose: () => voi
   const { accent } = useSettings()
   const vocab = useVocab()
   const [res, setRes] = useState<Lookup | null>(null)
+  // 口语表达书里的一条（under the weather、YOLO…）：词典没有，但书里有完整的意思、场合和对话
+  const [x, setX] = useState<Expression | undefined>()
   const [saved, setSaved] = useState(false)
 
   useEffect(() => {
     let alive = true
-    lookup(open.text).then((r) => alive && setRes(r))
+    Promise.all([lookup(open.text), expressionFor(open.text)]).then(([r, e]) => {
+      if (!alive) return
+      setX(e)
+      setRes(r)
+    })
     // 打开时自动念一次
     speak(open.text, accent)
     return () => {
@@ -65,22 +72,31 @@ function WordSheet({ open, onClose, onLookup }: { open: Open; onClose: () => voi
   }, [open.text]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const found = res?.status === 'found' ? res : undefined
-  const word = found?.entry.w ?? open.text.trim()
-  const existing = vocab?.find((e) => e.id === vocabId(word))
+  const word = x?.text ?? found?.entry.w ?? open.text.trim()
+  // 已经存过的：用查到的字找；没网时存的是原本打的字（arrived），也找找看
+  const existing = vocab?.find((e) => e.id === vocabId(word)) ?? vocab?.find((e) => e.id === vocabId(open.text))
   const examples = existing?.examples.length ? existing.examples : (open.examples ?? [])
-  // 已经存过、有自己的意思（口语表达、以前存的）：先显示它的；没有才用词典的
+  // 意思：已存的词自己的 → 口语表达书的 → 词典的
   const mine = existing?.zh.length ? existing : undefined
-  const meaning = mine ?? found?.entry
+  const meaning = mine ?? (x ? { zh: [x.zh], en: [x.en] } : found?.entry)
   const ipa = found?.entry.ipa ?? existing?.ipa
+  const register = existing?.register ?? x?.register
+  const dialogue = existing?.dialogue ?? x?.dialogue
+  const similar = existing?.similar ?? x?.similar
+  const dated = existing?.dated ?? x?.dated
 
+  // 以前没网时存的（没有意思）：这次查到了就补上
+  useEffect(() => {
+    if (!existing || existing.zh.length) return
+    if (x) fillMeaning(existing, [x.zh], [x.en])
+    else if (found) fillMeaning(existing, found.entry.zh, found.entry.en, found.entry.ipa)
+  }, [existing, x, found])
+
+  // 从 Library、Home 打开、本来就在单词库的：没有新的来源可以加，不显示「存」
+  const canSave = !existing || !!open.source
   function save() {
     const source = { type: 'capture', ...open.source, at: Date.now() } as Source
-    addFromSource(word, source, found, examples)
-    // 以前没网时存的（没有中文意思），这次查到了就补上
-    if (existing && !existing.zh.length && found) {
-      const filled = { ...existing, zh: found.entry.zh, en: found.entry.en, ...(found.entry.ipa ? { ipa: found.entry.ipa } : {}), updatedAt: Date.now() }
-      saveEntry(filled, existing)
-    }
+    addFromSource(word, source, found, examples, x)
     setSaved(true)
   }
 
@@ -119,8 +135,8 @@ function WordSheet({ open, onClose, onLookup }: { open: Open; onClose: () => voi
             </div>
           )}
 
-          {!mine && res.status === 'offline' && <p className={glass + ' p-4 text-sm'}>没网，连网后再查。现在也可以先存起来。</p>}
-          {!mine && res.status === 'missing' && (
+          {!mine && !x && res.status === 'offline' && <p className={glass + ' p-4 text-sm'}>没网，连网后再查。现在也可以先存起来。</p>}
+          {!mine && !x && res.status === 'missing' && (
             <div className={glass + ' p-4'}>
               <p className="text-sm">词典里没有这个。</p>
               {res.suggestions.length > 0 && (
@@ -138,14 +154,16 @@ function WordSheet({ open, onClose, onLookup }: { open: Open; onClose: () => voi
             </div>
           )}
 
-          {existing?.register && (
+          {register && (
             <p className="text-sm">
-              <span className="rounded-lg bg-pink-soft px-2 py-0.5">{REGISTER_ZH[existing.register]}</span>
+              <span className="rounded-lg bg-pink-soft px-2 py-0.5">{REGISTER_ZH[register]}</span>
+              {dated && <span className="ml-2 text-muted">现在比较少人说了</span>}
             </p>
           )}
-          {existing?.dialogue && (
+          {similar && similar.length > 0 && <p className="text-sm text-muted">相近说法：{similar.join('、')}</p>}
+          {dialogue && (
             <div className={glass + ' space-y-1 p-4 text-sm'}>
-              {existing.dialogue.map((d, i) => (
+              {dialogue.map((d, i) => (
                 <p key={i}>
                   <span className="mr-2 font-semibold text-lav-deep">{d.who}</span>
                   {d.line}
@@ -179,18 +197,22 @@ function WordSheet({ open, onClose, onLookup }: { open: Open; onClose: () => voi
             </div>
           )}
 
+          {existing && <Note e={existing} />}
+
           <div className="flex gap-2 pt-1">
-            <button className={btnPrimary + ' flex flex-1 items-center justify-center gap-1.5'} onClick={save} disabled={!vocab || saved}>
-              {saved ? (
-                <>
-                  <IconCheck className="size-5" /> Saved
-                </>
-              ) : (
-                'Save'
-              )}
-            </button>
+            {canSave && (
+              <button className={btnPrimary + ' flex flex-1 items-center justify-center gap-1.5'} onClick={save} disabled={!vocab || saved}>
+                {saved ? (
+                  <>
+                    <IconCheck className="size-5" /> Saved
+                  </>
+                ) : (
+                  'Save'
+                )}
+              </button>
+            )}
             {canOpenEudic() && (
-              <button className={btnGhost} onClick={() => openEudic(word)}>
+              <button className={btnGhost + (canSave ? '' : ' flex-1')} onClick={() => openEudic(word)}>
                 Eudic
               </button>
             )}
@@ -199,4 +221,11 @@ function WordSheet({ open, onClose, onLookup }: { open: Open; onClose: () => voi
       )}
     </Sheet>
   )
+}
+
+// 自己的笔记：离开输入框时存
+function Note({ e }: { e: VocabEntry }) {
+  const [v, setV] = useState(e.note ?? '')
+  const save = () => v.trim() !== (e.note ?? '') && saveEntry({ ...e, note: v.trim() || undefined, updatedAt: Date.now() }, e)
+  return <textarea className={field + ' min-h-[72px] resize-none text-[15px]'} placeholder="My note（选填，例如在哪里听到、怎么记）" value={v} onChange={(x) => setV(x.target.value)} onBlur={save} aria-label="My note" />
 }

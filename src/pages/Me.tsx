@@ -1,5 +1,5 @@
 import { signOut } from 'firebase/auth'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { auth } from '../firebase'
 import { IconSpeaker } from '../icons'
 import { backupName, makeBackup } from '../lib/backup'
@@ -28,6 +28,11 @@ export default function Me({ email, defaultName }: { email: string; defaultName:
   const known = useKnown()
   const days = useDays()
   const [name, setName] = useState(settings.name ?? '')
+  // 设定晚一点才读到（或别的设备改了）：没在打字时跟着更新
+  const typing = useRef(false)
+  useEffect(() => {
+    if (!typing.current) setName(settings.name ?? '')
+  }, [settings.name])
   const saveName = () => name.trim() !== (settings.name ?? '') && saveSettings({ name: name.trim() || undefined })
 
   function exportData() {
@@ -39,7 +44,7 @@ export default function Me({ email, defaultName }: { email: string; defaultName:
     <div className="space-y-4">
       <div className={glass + ' divide-y divide-white/70'}>
         <Row title="Your name" hint="Home 上打招呼用">
-          <input className={field} value={name} placeholder={defaultName} onChange={(e) => setName(e.target.value)} onBlur={saveName} aria-label="Your name" />
+          <input className={field} value={name} placeholder={defaultName} onChange={(e) => setName(e.target.value)} onFocus={() => (typing.current = true)} onBlur={() => { typing.current = false; saveName() }} aria-label="Your name" />
         </Row>
         <Row title="Daily goal" hint="每天想学几分钟">
           <div className="flex flex-wrap gap-2">

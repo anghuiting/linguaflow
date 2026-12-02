@@ -1,6 +1,7 @@
 import type { BookId } from '../types'
 import type { Example } from './dict'
 import type { Expression } from './expressions'
+import { DATA_VERSION } from './version'
 
 // 词书：public/books/{id}.json。雅思、托福是 { words: [{ w, ex? }] }（scripts/build-dict.mjs 产生），
 // 口语表达是 { items: Expression[] }（自己写的）；读进来都变成同一个样子
@@ -19,7 +20,7 @@ const cache = new Map<BookId, Promise<Book>>()
 export function loadBook(id: BookId): Promise<Book> {
   let p = cache.get(id)
   if (!p) {
-    p = fetch(`${import.meta.env.BASE_URL}books/${id}.json`)
+    p = fetch(`${import.meta.env.BASE_URL}books/${id}.json?v=${DATA_VERSION}`)
       .then((r) => {
         if (!r.ok) throw new Error(`book ${id}: ${r.status}`)
         return r.json()

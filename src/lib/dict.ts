@@ -1,7 +1,10 @@
+import { DATA_VERSION } from './version'
+
 // 离线词典：scripts/build-dict.mjs 从 ECDICT（MIT）产生 public/dict/{a..z,_}.json，按字的第一个字母分档。
 // 查一个字只下载那一档，下载过的由 service worker 存起来，之后没网也能查
 
-export type DictEntry = { w: string; ipa?: string; pos?: string; zh: string[]; en: string[]; tags: string[]; frq?: number }
+// x：这个原形的所有变形（went、gone…），变形可能在别的字母档，挖空时要用
+export type DictEntry = { w: string; ipa?: string; pos?: string; zh: string[]; en: string[]; tags: string[]; frq?: number; x?: string[] }
 // forms：变形 → 原形（arrived → arrive）
 export type Shard = { entries: Record<string, DictEntry>; forms: Record<string, string> }
 // 例句：from 是出处（Tatoeba 的授权要求保留）
@@ -44,7 +47,7 @@ export function suggest(shard: Shard, key: string, max = 5): string[] {
 }
 
 // 一个原形的所有变形（例句挖空时，句子里可能是 arrived 而不是 arrive）
-export const formsOf = (shard: Shard, lemma: string) => Object.keys(shard.forms).filter((f) => shard.forms[f] === lemma)
+export const formsOf = (shard: Shard, lemma: string) => [...new Set([...(shard.entries[lemma]?.x ?? []), ...Object.keys(shard.forms).filter((f) => shard.forms[f] === lemma)])]
 
 // Damerau-Levenshtein（相邻两个字母对调算 1）
 export function distance(a: string, b: string): number {
@@ -64,7 +67,9 @@ const cache = new Map<string, Promise<Shard>>()
 export function loadShard(k: string): Promise<Shard> {
   let p = cache.get(k)
   if (!p) {
-    p = fetch(`${import.meta.env.BASE_URL}dict/${k}.json`).then((r) => {
+    p = fetch(`${import.meta.env.BASE_URL}dict/${k}.json?v=${DATA_VERSION}`).then((r) => {
+      // 没有这一档（不该发生）：当作空的，不要说成没网
+      if (r.status === 404) return { entries: {}, forms: {} }
       if (!r.ok) throw new Error(`dict ${k}: ${r.status}`)
       return r.json() as Promise<Shard>
     })
@@ -74,15 +79,30 @@ export function loadShard(k: string): Promise<Shard> {
   return p
 }
 
+// 找一个字：变形的原形可能在别的字母档（went → go），要再读那一档
+async function find(key: string, load: (k: string) => Promise<Shard>): Promise<{ found: Found | null; shard: Shard }> {
+  const shard = await load(shardKey(key))
+  const own = shard.entries[key]
+  const base = shard.forms[key]
+  let lemma: DictEntry | undefined
+  if (base && base !== key) lemma = (shardKey(base) === shardKey(key) ? shard : await load(shardKey(base))).entries[base]
+  const found = own ? (lemma ? { entry: own, lemma } : { entry: own }) : lemma ? { entry: lemma } : null
+  return { found, shard }
+}
+
 export async function lookup(text: string, load: (k: string) => Promise<Shard> = loadShard): Promise<Lookup> {
   const key = normalize(text)
   if (!key) return { status: 'missing', suggestions: [] }
-  let shard: Shard
   try {
-    shard = await load(shardKey(key))
+    const { found, shard } = await find(key, load)
+    if (found) return { status: 'found', ...found }
+    // 所有格（wit's、Tom's）：拿掉 's 再找一次
+    if (key.endsWith("'s")) {
+      const again = await find(key.slice(0, -2), load)
+      if (again.found) return { status: 'found', ...again.found }
+    }
+    return { status: 'missing', suggestions: suggest(shard, key) }
   } catch {
     return { status: 'offline' }
   }
-  const f = findIn(shard, key)
-  return f ? { status: 'found', ...f } : { status: 'missing', suggestions: suggest(shard, key) }
 }

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { checkBook, type Expression, type ExpressionBook } from './expressions'
+import { checkBook, findExpression, type Expression, type ExpressionBook } from './expressions'
 
 const ok: Expression = {
   id: 'yolo',
@@ -56,5 +56,17 @@ describe('public/books/expressions.json', () => {
   it('她举的例子和常见的都在里面', () => {
     const texts = new Set(file.items.map((x) => x.text))
     for (const t of ['YOLO', "at my wit's end", 'bad hair day', 'under the weather', 'piece of cake', 'hang in there', 'my bad', "I'm down", 'low-key', 'no cap', 'FOMO', "it's been a day"]) expect(texts, t).toContain(t)
+  })
+})
+
+describe('findExpression', () => {
+  const items = [ok, { ...ok, id: 'wit', text: "at my wit's end", kind: 'idiom' as const }]
+  it('大小写、标点、有没有撇号都找得到', () => {
+    expect(findExpression(items, 'yolo!')?.id).toBe('yolo')
+    expect(findExpression(items, 'At my wits end')?.id).toBe('wit')
+    expect(findExpression(items, 'at my wit’s end')?.id).toBe('wit')
+  })
+  it('找不到回 undefined', () => {
+    expect(findExpression(items, 'hello')).toBeUndefined()
   })
 })

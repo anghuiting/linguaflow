@@ -31,7 +31,7 @@ export function addDays(ms: number, n: number) {
 const dayDue = (now: number, interval: number) => addDays(startOfDay(now), interval)
 
 export function grade(s: Srs, g: Grade, now: number): Srs {
-  const base = { ...s, reps: s.reps + 1, last: now }
+  const base = { ...s, reps: s.reps + 1, last: now, ...(s.state === 'new' && s.first === undefined ? { first: now } : {}) }
   if (s.state === 'new' || s.state === 'learning') {
     if (g === 'easy') return { ...base, state: 'review', step: 0, interval: EASY_DAYS, due: dayDue(now, EASY_DAYS) }
     const step = g === 'again' ? 0 : g === 'hard' ? s.step : s.step + 1

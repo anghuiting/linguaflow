@@ -9,10 +9,12 @@ export type Mode = 'learn' | 'mc-en-zh' | 'recall' | 'mc-zh-en' | 'type' | 'blan
 // 新词先看整张卡；复习时三种题轮流（选项不够、没有例句时改成打字）
 export function chooseMode(e: VocabEntry, canChoose: boolean, canBlank: boolean): Mode {
   if (e.srs.state === 'new') return 'learn'
+  // 没有任何意思（没网时存的、词典也没有的）：只能看英文自己想
+  if (!e.zh.length && !e.en.length) return 'recall'
   const r = e.srs.reps % 3
   if (r === 0) return 'recall'
   if (r === 1) return canChoose ? 'mc-zh-en' : 'type'
-  return canBlank ? 'blank' : 'type'
+  return canChoose && canBlank ? 'blank' : 'type'
 }
 
 function shuffle<T>(list: T[], rand: () => number) {

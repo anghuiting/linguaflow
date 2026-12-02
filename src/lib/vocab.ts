@@ -40,13 +40,17 @@ export function fromDict(text: string, d: DictEntry | undefined, source: Source,
   return e
 }
 
-export function fromExpression(x: Expression, now: number): VocabEntry {
+// 词典也有这个字（bet、extra、chill）：口语的意思在前，词典的意思接在后面（最多两行）
+export function fromExpression(x: Expression, now: number, dict?: DictEntry): VocabEntry {
   return {
     id: vocabId(x.text),
     text: x.text,
     kind: x.kind,
-    zh: [x.zh],
+    zh: [x.zh, ...(dict?.zh.slice(0, 2) ?? [])],
     en: [x.en],
+    ...(dict?.ipa ? { ipa: dict.ipa } : {}),
+    ...(x.dated ? { dated: true } : {}),
+    ...(x.match ? { match: x.match } : {}),
     examples: [],
     sources: [{ type: 'book', at: now, book: 'expressions' }],
     register: x.register,
@@ -55,6 +59,27 @@ export function fromExpression(x: Expression, now: number): VocabEntry {
     srs: newSrs(now),
     createdAt: now,
     updatedAt: now,
+  }
+}
+
+// 从 Firestore 读回来的一份：没有 text 的是残缺的（另一台设备删掉后，这台又改了它的几个栏位），丢掉；
+// 新建时不写 srs（免得盖掉另一台设备的进度），读的时候当作新词；缺的清单补空的
+const list = <T,>(v: unknown) => (Array.isArray(v) ? (v as T[]) : [])
+export function normalizeEntry(raw: Record<string, unknown>, id: string): VocabEntry | null {
+  if (typeof raw.text !== 'string' || !raw.text) return null
+  const createdAt = typeof raw.createdAt === 'number' ? raw.createdAt : typeof raw.updatedAt === 'number' ? raw.updatedAt : 0
+  return {
+    ...(raw as Partial<VocabEntry>),
+    id,
+    text: raw.text,
+    kind: (raw.kind as VocabKind) ?? kindOf(raw.text),
+    zh: list(raw.zh),
+    en: list(raw.en),
+    examples: list(raw.examples),
+    sources: list(raw.sources),
+    srs: { ...newSrs(createdAt), ...(raw.srs as object | undefined) },
+    createdAt,
+    updatedAt: typeof raw.updatedAt === 'number' ? raw.updatedAt : createdAt,
   }
 }
 

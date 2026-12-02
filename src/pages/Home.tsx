@@ -3,13 +3,13 @@ import { IconCheck, IconFlame, IconSpeaker, IconWords } from '../icons'
 import { loadBook } from '../lib/books'
 import { dateKey, expressionOfDay, streak } from '../lib/days'
 import { KIND_ZH, REGISTER_ZH, type Expression } from '../lib/expressions'
-import { bookBudget, dueCards, freshEntries } from '../lib/queue'
+import { bookBudget, deckFresh, dueCards, toIntroduce } from '../lib/queue'
 import { speak } from '../lib/speech'
 import { startOfDay } from '../lib/srs'
-import { fromExpression, vocabId } from '../lib/vocab'
+import { vocabId } from '../lib/vocab'
 import { useDays } from '../store/days'
 import { useSettings } from '../store/settings'
-import { saveEntry, useVocab } from '../store/vocab'
+import { addFromSource, useVocab } from '../store/vocab'
 import { glass, Loading } from '../ui'
 
 // 早上 / 下午 / 晚上好
@@ -34,7 +34,9 @@ export default function Home({ name, onReview }: { name: string; onReview: () =>
   const minutes = days[today]?.minutes ?? 0
   const pct = Math.min(1, minutes / settings.dailyGoal)
   const due = dueCards(vocab, now).length
-  const fresh = freshEntries(vocab).length + bookBudget(settings.newPerDay, vocab, startOfDay(now))
+  // 新词：这一轮会出现的（她存的全部、词书的到今天额度为止），加上还会从打开的词书拿的
+  const budget = bookBudget(settings.newPerDay, vocab, startOfDay(now))
+  const fresh = deckFresh(vocab, budget).length + (settings.books.length ? toIntroduce(budget, vocab) : 0)
   const reviewDone = due === 0 && fresh === 0
   const st = streak(days, today)
   const R = 25
@@ -110,7 +112,7 @@ function ExpressionOfDay({ x, saved, accent }: { x: Expression; saved: boolean; 
         </div>
         <p className="mt-1.5 text-sm">{x.zh}</p>
         <p className="mt-2 text-sm text-muted italic">"{x.dialogue.find((d) => d.line.toLowerCase().includes((x.match ?? x.text).toLowerCase()))?.line}"</p>
-        <button className="mt-3 rounded-full bg-on-blk/70 px-3.5 py-1.5 text-xs font-semibold active:opacity-60 disabled:opacity-50" disabled={saved} onClick={() => saveEntry(fromExpression(x, Date.now()))}>
+        <button className="mt-3 rounded-full bg-on-blk/70 px-3.5 py-1.5 text-xs font-semibold active:opacity-60 disabled:opacity-50" disabled={saved} onClick={() => addFromSource(x.text, { type: 'book', at: Date.now(), book: 'expressions' }, undefined, [], x)}>
           {saved ? 'In my words' : 'Save to my words'}
         </button>
       </div>

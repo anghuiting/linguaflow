@@ -31,6 +31,9 @@ export function tick(carrySec: number, dtSec: number, visible: boolean, idleSec:
   return { carrySec: c - flushMinutes * 60, flushMinutes }
 }
 
+// 离开画面时剩下不到一分钟的秒数：30 秒以上算 1 分钟（短短复习一下也算进去）
+export const flushOnLeave = (carrySec: number) => (carrySec >= 30 ? 1 : 0)
+
 // 每日一句口语：用日期算，同一天总是同一个
 export function expressionOfDay(texts: string[], today: string) {
   if (!texts.length) return ''

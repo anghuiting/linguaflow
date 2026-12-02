@@ -1,6 +1,6 @@
 import { doc, increment, onSnapshot, setDoc } from 'firebase/firestore'
 import { useEffect, useRef } from 'react'
-import { dateKey, tick, type DayLog } from '../lib/days'
+import { dateKey, flushOnLeave, tick, type DayLog } from '../lib/days'
 import { col, shared, track, useShared } from './core'
 
 // 每天的学习纪录：每月一份 users/{uid}/days/{YYYY-MM}，每天一个栏位 DD（见 lib/days）
@@ -40,6 +40,9 @@ export function useStudyTimer(active: boolean) {
       if (r.flushMinutes) add('minutes', r.flushMinutes)
     }, 15_000)
     return () => {
+      // 离开时剩下的秒数：30 秒以上算 1 分钟
+      if (flushOnLeave(carry.current)) add('minutes', 1)
+      carry.current = 0
       clearInterval(t)
       removeEventListener('pointerdown', touch)
       removeEventListener('keydown', touch)

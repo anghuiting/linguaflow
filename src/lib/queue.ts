@@ -7,10 +7,21 @@ export const dueCards = (entries: VocabEntry[], now: number) => entries.filter((
 // 还没学的新词（随手记、读文章存的，和从词书拿出来的），先存的先学
 export const freshEntries = (entries: VocabEntry[]) => entries.filter((e) => e.srs.state === 'new').sort((a, b) => a.createdAt - b.createdAt)
 
-// 今天还能从词书拿几个新词：每日新词数减掉今天已经从词书拿的。
+const fromBook = (e: VocabEntry) => e.sources[0]?.type === 'book'
+
+// 今天还能学几个词书的新词：每日新词数减掉今天第一次学的词书词（srs.first 是今天）。
 // 随手记、阅读、影片存的词是她自己挑的，不受这个限制
 export const bookBudget = (newPerDay: number, entries: VocabEntry[], todayStart: number) =>
-  Math.max(0, newPerDay - entries.filter((e) => e.createdAt >= todayStart && e.sources[0]?.type === 'book').length)
+  Math.max(0, newPerDay - entries.filter((e) => fromBook(e) && (e.srs.first ?? -1) >= todayStart).length)
+
+// 这一轮要学的新词：她自己存的全部；词书来的（过筛按 Learn 的、之前拿出来还没学的）最多到今天的额度，先存的先学
+export function deckFresh(entries: VocabEntry[], budget: number) {
+  let n = 0
+  return freshEntries(entries).filter((e) => !fromBook(e) || n++ < budget)
+}
+
+// 还要从词书拿几个新词：额度减掉已经在等着学的词书新词
+export const toIntroduce = (budget: number, entries: VocabEntry[]) => Math.max(0, budget - freshEntries(entries).filter(fromBook).length)
 
 // 从打开的词书里按顺序轮流各拿一个，跳过已经在单词库的和已经认识的
 export function nextBookWords(books: { id: BookId; words: string[] }[], active: BookId[], has: Set<string>, known: Set<string>, n: number) {

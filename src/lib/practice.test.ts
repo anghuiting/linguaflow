@@ -28,6 +28,13 @@ describe('chooseMode', () => {
     expect(chooseMode(at(4), true, true)).toBe('mc-zh-en')
     expect(chooseMode(at(5), true, true)).toBe('blank')
   })
+  it('挖空也要有选项，不够就打字', () => {
+    expect(chooseMode(entry('a', '甲', { srs: srs({ state: 'review', reps: 5 }) }), false, true)).toBe('type')
+  })
+  it('没有任何意思的词（没网时存的）只出「自己想」', () => {
+    const blank = entry('a', '', { zh: [], en: [], srs: srs({ state: 'review', reps: 4 }) })
+    expect(chooseMode(blank, true, true)).toBe('recall')
+  })
   it('选项不够或没有例句时改成打字', () => {
     const at = (reps: number) => entry('a', '甲', { srs: srs({ state: 'review', reps }) })
     expect(chooseMode(at(4), false, true)).toBe('type')

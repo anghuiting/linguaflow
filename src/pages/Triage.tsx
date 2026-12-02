@@ -4,11 +4,11 @@ import { BOOK_NAMES, loadBook, type Book } from '../lib/books'
 import { lookup, type Found } from '../lib/dict'
 import { REGISTER_ZH } from '../lib/expressions'
 import { speak } from '../lib/speech'
-import { fromExpression, vocabId } from '../lib/vocab'
+import { vocabId } from '../lib/vocab'
 import { useStudyTimer } from '../store/days'
 import { useSettings } from '../store/settings'
-import { addFromSource, markKnown, removeEntry, saveEntry, unmarkKnown, useKnown, useVocab } from '../store/vocab'
-import type { BookId } from '../types'
+import { addFromSource, markKnown, removeEntry, removeSource, unmarkKnown, useKnown, useVocab } from '../store/vocab'
+import type { BookId, Source } from '../types'
 import { btnGhost, btnPrimary, EmptyState, ErrorState, glass, Loading } from '../ui'
 
 const BATCH = 20
@@ -21,7 +21,8 @@ export default function Triage({ book, onDone }: { book: BookId; onDone: () => v
   const [data, setData] = useState<Book | null>(null)
   const [err, setErr] = useState('')
   // 这一批做过的（可以 Undo）
-  const [done, setDone] = useState<{ id: string; action: 'known' | 'learn' }[]>([])
+  // learn 时记下是新建的、还是加进已有的词（Undo 只拿掉这次加的来源，不会删掉别处学过的词）
+  const [done, setDone] = useState<{ id: string; action: 'known' | 'learn'; created?: boolean; source?: Source }[]>([])
   const [batchStart, setBatchStart] = useState(0)
   useStudyTimer(true)
   useEffect(() => {
@@ -66,20 +67,22 @@ export default function Triage({ book, onDone }: { book: BookId; onDone: () => v
   }
 
   function act(action: 'known' | 'learn', found?: Found) {
-    const id = vocabId(word!)
-    if (action === 'known') markKnown([id])
-    else {
-      const x = data!.expressions?.[word!]
-      if (x) saveEntry(fromExpression(x, Date.now()))
-      else addFromSource(word!, { type: 'book', at: Date.now(), book }, found, data!.examples[word!] ?? [])
+    if (action === 'known') {
+      const id = vocabId(word!)
+      markKnown([id])
+      setDone([...done, { id, action }])
+      return
     }
-    setDone([...done, { id, action }])
+    const source: Source = { type: 'book', at: Date.now(), book }
+    const r = addFromSource(word!, source, found, data!.examples[word!] ?? [], data!.expressions?.[word!])
+    setDone([...done, { id: r.id, action, created: r.created, source }])
   }
   function undo() {
     const last = done.at(-1)
     if (!last || done.length <= batchStart) return
     if (last.action === 'known') unmarkKnown(last.id)
-    else removeEntry(last.id)
+    else if (last.created) removeEntry(last.id)
+    else removeSource(last.id, last.source!)
     setDone(done.slice(0, -1))
   }
 
@@ -99,10 +102,15 @@ export default function Triage({ book, onDone }: { book: BookId; onDone: () => v
 function TriageCard({ word, book, accent, canAct, onAct }: { word: string; book: Book; accent: 'us' | 'uk'; canAct: boolean; onAct: (a: 'known' | 'learn', found?: Found) => void }) {
   const [show, setShow] = useState(false)
   const [found, setFound] = useState<Found | undefined>()
+  // 查词典完成了没（还没查完就按 Learn 会存成没有意思的词）
+  const [settled, setSettled] = useState(false)
   const x = book.expressions?.[word]
   useEffect(() => {
     speak(word, accent)
-    if (!x) lookup(word).then((r) => r.status === 'found' && setFound(r))
+    lookup(word).then((r) => {
+      if (r.status === 'found') setFound(r)
+      setSettled(true)
+    })
   }, [word]) // eslint-disable-line react-hooks/exhaustive-deps
   const zh = useMemo(() => (x ? [x.zh] : (found?.entry.zh ?? [])), [x, found])
   return (
@@ -123,14 +131,20 @@ function TriageCard({ word, book, accent, canAct, onAct }: { word: string; book:
           {zh.map((z) => (
             <p key={z}>{z}</p>
           ))}
-          {x && <p className="pt-1 text-sm"><span className="rounded-lg bg-pink-soft px-2 py-0.5">{REGISTER_ZH[x.register]}</span></p>}
+          {x && (
+            <p className="pt-1 text-sm">
+              <span className="rounded-lg bg-pink-soft px-2 py-0.5">{REGISTER_ZH[x.register]}</span>
+              {x.dated && <span className="ml-2 text-muted">现在比较少人说了</span>}
+            </p>
+          )}
+          {x && x.similar.length > 0 && <p className="text-sm text-muted">相近说法：{x.similar.join('、')}</p>}
         </div>
       )}
       <div className="mt-6 grid grid-cols-2 gap-2">
         <button className={btnGhost} onClick={() => onAct('known')} disabled={!canAct}>
           I know it
         </button>
-        <button className={btnPrimary} onClick={() => onAct('learn', found)} disabled={!canAct}>
+        <button className={btnPrimary} onClick={() => onAct('learn', found)} disabled={!canAct || !settled}>
           Learn it
         </button>
       </div>

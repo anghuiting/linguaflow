@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dateKey, expressionOfDay, streak, studied, tick, type DayLog } from './days'
+import { dateKey, expressionOfDay, flushOnLeave, streak, studied, tick, type DayLog } from './days'
 
 const log = (p: Partial<DayLog>): DayLog => ({ minutes: 0, reviews: 0, learned: 0, ...p })
 
@@ -52,5 +52,13 @@ describe('expressionOfDay', () => {
     expect(expressionOfDay(list, '2026-12-02')).toBe(expressionOfDay(list, '2026-12-02'))
     expect(list).toContain(expressionOfDay(list, '2026-12-02'))
     expect(expressionOfDay([], '2026-12-02')).toBe('')
+  })
+})
+
+describe('flushOnLeave', () => {
+  it('离开画面时剩下的秒数四舍五入：30 秒以上算 1 分钟', () => {
+    expect(flushOnLeave(45)).toBe(1)
+    expect(flushOnLeave(30)).toBe(1)
+    expect(flushOnLeave(29)).toBe(0)
   })
 })

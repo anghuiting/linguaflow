@@ -1,3 +1,5 @@
+import { normalize } from './dict'
+
 // 美式口语表达（public/books/expressions.json，内容是我们自己写的）
 export type Register = 'friends' | 'casual' | 'neutral' | 'not-formal' | 'rude'
 export type Expression = {
@@ -47,4 +49,11 @@ export function checkBook(b: ExpressionBook): string[] {
     if (!x.zh?.trim() || !x.en?.trim()) out.push(at + '中文或英文解释空白')
   }
   return out
+}
+
+// 查词、随手记时：她打的字是不是口语表达书里的一条（大小写、标点、有没有撇号都不管）
+const loose = (t: string) => normalize(t).replace(/'/g, '')
+export function findExpression(items: Expression[], text: string): Expression | undefined {
+  const k = loose(text)
+  return k ? items.find((x) => loose(x.text) === k || (x.match && loose(x.match) === k)) : undefined
 }

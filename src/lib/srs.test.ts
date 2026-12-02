@@ -83,3 +83,11 @@ describe('isMastered', () => {
     expect(isMastered({ ...review(30), state: 'relearning' })).toBe(false)
   })
 })
+
+describe('first（第一次学的时间）', () => {
+  it('新词第一次打分时记下，之后不变', () => {
+    const a = grade(newSrs(now), 'good', now)
+    expect(a.first).toBe(now)
+    expect(grade(a, 'good', now + 5 * MIN).first).toBe(now)
+  })
+})

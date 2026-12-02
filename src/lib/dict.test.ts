@@ -87,3 +87,36 @@ describe('lookup', () => {
     expect(await lookup(' !! ', load)).toEqual({ status: 'missing', suggestions: [] })
   })
 })
+
+describe('lookup 跨字母档（真资料的样子）', () => {
+  // went 在 w 档、原形 go 在 g 档；wit's 要拿掉 's 再找
+  const shards: Record<string, Shard> = {
+    w: { entries: { wit: e('wit', 9000), want: e('want', 300) }, forms: { went: 'go', wits: 'wit' } },
+    g: { entries: { go: { ...e('go', 100), x: ['went', 'gone', 'goes', 'going'] } }, forms: {} },
+    _: { entries: {}, forms: {} },
+  }
+  const load = async (k: string) => shards[k] ?? { entries: {}, forms: {} }
+  it('变形和原形在不同档：went 找到 go', async () => {
+    const r = await lookup('Went', load)
+    expect(r.status).toBe('found')
+    if (r.status === 'found') expect(r.entry.w).toBe('go')
+  })
+  it('所有格：wit’s 找到 wit', async () => {
+    const r = await lookup('wit’s', load)
+    expect(r.status === 'found' && r.entry.w).toBe('wit')
+  })
+  it('原形那一档读不到（没网）时回 offline', async () => {
+    const r = await lookup('went', (k) => (k === 'g' ? Promise.reject(new TypeError('Failed to fetch')) : load(k)))
+    expect(r).toEqual({ status: 'offline' })
+  })
+  it('数字开头的字查 _ 档，找不到是 missing 不是 offline', async () => {
+    expect(await lookup('24/7', load)).toEqual({ status: 'missing', suggestions: [] })
+  })
+})
+
+describe('formsOf 用词条自己带的变形', () => {
+  it('原形的变形清单（不同字母档的也在）', () => {
+    const s: Shard = { entries: { go: { ...e('go'), x: ['went', 'gone'] } }, forms: { going: 'go' } }
+    expect(formsOf(s, 'go').sort()).toEqual(['going', 'gone', 'went'])
+  })
+})

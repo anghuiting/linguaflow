@@ -1,15 +1,15 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { IconBack, IconCheck, IconSpeaker } from '../icons'
-import { formsOf, loadShard, normalize, shardKey } from '../lib/dict'
+import { formsOf, loadShard, lookup, normalize, shardKey } from '../lib/dict'
 import { KIND_ZH, REGISTER_ZH } from '../lib/expressions'
 import { blankOut, checkTyped, chooseMode, distractors, gradeFor, type Mode } from '../lib/practice'
-import { bookBudget, dueCards, freshEntries } from '../lib/queue'
+import { bookBudget, deckFresh, dueCards, toIntroduce } from '../lib/queue'
 import { afterAnswer, afterLearn, startSession, type Card, type Session } from '../lib/session'
 import { speak } from '../lib/speech'
 import { addDays, grade, startOfDay, type Grade } from '../lib/srs'
 import { logActivity, useStudyTimer } from '../store/days'
 import { useSettings, useSettingsReady } from '../store/settings'
-import { introduceFromBooks, saveEntry, useKnown, useVocab } from '../store/vocab'
+import { expressionFor, fillMeaning, introduceFromBooks, saveEntry, useKnown, useVocab, useVocabSynced } from '../store/vocab'
 import type { VocabEntry } from '../types'
 import { btnGhost, btnPrimary, EmptyState, englishInput, ErrorState, field, glass, Loading, submitsOnEnter } from '../ui'
 
@@ -30,30 +30,46 @@ export default function Review({ onExit, onBooks }: { onExit: () => void; onBook
   const known = useKnown()
   const settings = useSettings()
   const settingsReady = useSettingsReady()
+  const synced = useVocabSynced()
   const [session, setSession] = useState<Session | null>(null)
   const [total, setTotal] = useState(0)
   const [err, setErr] = useState('')
+  // 这一轮刚从词书拿出来的词：监听可能还没送回来，先用这份（不然会被当成「被删掉了」跳过）
+  const [made, setMade] = useState<VocabEntry[]>([])
+  // 没跟服务器对过（没网）：今天先不从词书拿新词
+  const [offline, setOffline] = useState(false)
+  // 每答一题 +1：同一个词连着出两次时，题目也会重新开始
+  const [turn, setTurn] = useState(0)
   const started = useRef(false)
+  const [waited, setWaited] = useState(false)
   useStudyTimer(true)
-
-  // 进来时：先从词书拿今天的新词，再把到期的和新的排成一叠（复习的在前）
   useEffect(() => {
-    if (!vocab || !known || !settingsReady || started.current) return
+    const t = setTimeout(() => setWaited(true), 3000)
+    return () => clearTimeout(t)
+  }, [])
+
+  // 进来时：先从词书拿今天的新词，再把到期的和新的排成一叠（复习的在前）。
+  // 从词书拿新词要等资料跟服务器对过（最多等 3 秒）；没对过就只复习、不拿新词，免得把另一台设备学过的词再拿一次
+  useEffect(() => {
+    if (!vocab || !known || !settingsReady || started.current || (!synced && !waited)) return
     started.current = true
     const now = Date.now()
-    introduceFromBooks(bookBudget(settings.newPerDay, vocab, startOfDay(now)), settings.books)
-      .then((made) => {
-        const all = [...vocab, ...made]
+    const budget = bookBudget(settings.newPerDay, vocab, startOfDay(now))
+    setOffline(!synced)
+    ;(synced ? introduceFromBooks(toIntroduce(budget, vocab), settings.books) : Promise.resolve([]))
+      .then((m) => {
+        const all = [...vocab, ...m]
         const pool = all.length >= 4
-        const list = [...dueCards(all, now), ...freshEntries(all)].slice(0, MAX_CARDS)
+        const list = [...dueCards(all, now), ...deckFresh(all, budget)].slice(0, MAX_CARDS)
         const cards: Card[] = list.map((e) => ({ id: e.id, mode: chooseMode(e, pool, sentencesOf(e).length > 0) }))
+        setMade(m)
         setSession(startSession(cards))
         setTotal(cards.length)
       })
       .catch((e: Error) => setErr(e.message))
-  }, [vocab, known, settingsReady]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [vocab, known, settingsReady, synced, waited]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const byId = useMemo(() => new Map((vocab ?? []).map((e) => [e.id, e])), [vocab])
+  const byId = useMemo(() => new Map([...made, ...(vocab ?? [])].map((e) => [e.id, e])), [vocab, made])
   const card = session?.queue[0]
   const entry = card && byId.get(card.id)
 
@@ -71,6 +87,7 @@ export default function Review({ onExit, onBooks }: { onExit: () => void; onBook
     const updated = { ...entry, srs: next }
     const nextMode = chooseMode(updated, byId.size >= 4, sentencesOf(entry).length > 0)
     setSession(afterAnswer(session, g, next, now, nextMode))
+    setTurn((t) => t + 1)
   }
 
   const header = (
@@ -108,7 +125,19 @@ export default function Review({ onExit, onBooks }: { onExit: () => void; onBook
   return (
     <div>
       {header}
-      <CardView key={`${card.id}:${card.mode}:${session.done}:${session.queue.length}`} card={card} entry={entry} pool={vocab ?? []} accent={settings.accent} onLearned={() => setSession(afterLearn(session))} onGrade={answer} />
+      {offline && <p className="mb-3 rounded-2xl bg-pink-soft px-4 py-2.5 text-sm">没连上网：今天先复习，连网后再从词书加新词。</p>}
+      <CardView
+        key={`${card.id}:${card.mode}:${turn}`}
+        card={card}
+        entry={entry}
+        pool={vocab ?? []}
+        accent={settings.accent}
+        onLearned={() => {
+          setSession(afterLearn(session))
+          setTurn((t) => t + 1)
+        }}
+        onGrade={answer}
+      />
     </div>
   )
 }
@@ -145,7 +174,7 @@ function Speaker({ text, accent }: { text: string; accent: 'us' | 'uk' }) {
 function Details({ e, accent }: { e: VocabEntry; accent: 'us' | 'uk' }) {
   return (
     <div className="space-y-3">
-      {e.zh.length > 0 && (
+      {(e.zh.length > 0 || e.en.length > 0) && (
         <div className="space-y-1">
           {e.zh.map((z) => (
             <p key={z}>{z}</p>
@@ -160,8 +189,11 @@ function Details({ e, accent }: { e: VocabEntry; accent: 'us' | 'uk' }) {
       {e.register && (
         <p className="text-sm">
           <span className="rounded-lg bg-pink-soft px-2 py-0.5">{REGISTER_ZH[e.register]}</span>
+          {e.dated && <span className="ml-2 text-muted">现在比较少人说了</span>}
         </p>
       )}
+      {e.similar && e.similar.length > 0 && <p className="text-sm text-muted">相近说法：{e.similar.join('、')}</p>}
+      {e.note && <p className="rounded-2xl bg-paper p-3 text-sm"><span className="text-muted">笔记：</span>{e.note}</p>}
       {e.dialogue && (
         <div className="space-y-1 rounded-2xl bg-paper p-3 text-sm">
           {e.dialogue.map((d, i) => (
@@ -219,19 +251,24 @@ function CardView({ card, entry, pool, accent, onLearned, onGrade }: { card: Car
       .then((s) => formsOf(s, key))
       .catch(() => [] as string[])
       .then((forms) => {
-        const all = [entry.text, ...forms]
+        const all = [entry.text, ...(entry.match ? [entry.match] : []), ...forms]
         setBlank(sentencesOf(entry).map((s) => blankOut(s, all)).find(Boolean) ?? null)
       })
   }, [mode, entry])
 
   useEffect(() => {
     if (mode === 'learn' || mode === 'recall' || mode === 'mc-en-zh') speak(entry.text, accent)
+    // 以前没网时存的、没有意思的词：查得到就补上（口语表达书里的用那一条）
+    if (!entry.zh.length)
+      expressionFor(entry.text).then((x) =>
+        x ? fillMeaning(entry, [x.zh], [x.en]) : lookup(entry.text).then((r) => r.status === 'found' && fillMeaning(entry, r.entry.zh, r.entry.en, r.entry.ipa)),
+      )
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   // 题型的选项不够时：选择题改成自己想，挖空找不到句子时改成打字
   let m: Mode = mode
   if ((m === 'mc-en-zh' || m === 'mc-zh-en') && !options) m = m === 'mc-en-zh' ? 'recall' : 'type'
-  if (m === 'blank' && blank === null) m = 'type'
+  if (m === 'blank' && (blank === null || !options)) m = 'type'
   if (m === 'blank' && blank === undefined) return <Loading />
 
   if (m === 'learn')

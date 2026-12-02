@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { BOOK_NAMES, loadBook, type Book } from '../lib/books'
 import { bookProgress } from '../lib/library'
-import { saveSettings, useSettings } from '../store/settings'
+import { saveSettings, useSettings, useSettingsReady } from '../store/settings'
 import { useKnown, useVocab } from '../store/vocab'
 import type { BookId } from '../types'
 import { btnGhost, chip, ErrorState, glass, Loading } from '../ui'
@@ -15,6 +15,7 @@ const HINTS: Record<BookId, string> = {
 
 export default function Books({ onTriage }: { onTriage: (book: BookId) => void }) {
   const settings = useSettings()
+  const ready = useSettingsReady()
   const vocab = useVocab()
   const known = useKnown()
   const [books, setBooks] = useState<Book[] | null>(null)
@@ -26,7 +27,7 @@ export default function Books({ onTriage }: { onTriage: (book: BookId) => void }
   }, [])
 
   if (err) return <ErrorState message={err} retry={() => location.reload()} />
-  if (!books || !vocab || !known) return <Loading />
+  if (!books || !vocab || !known || !ready) return <Loading />
   const has = new Set(vocab.map((e) => e.id))
   // 打开的书照打开的先后轮流出新词
   const toggle = (id: BookId) => saveSettings({ books: settings.books.includes(id) ? settings.books.filter((b) => b !== id) : [...settings.books, id] })

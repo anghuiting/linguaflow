@@ -10,7 +10,8 @@ export type Settings = { dailyGoal: 15 | 20 | 30 | 45; newPerDay: number; accent
 
 // 间隔复习的状态（规则见 lib/srs）：interval 以天为单位，due 是毫秒时间
 export type SrsState = 'new' | 'learning' | 'review' | 'relearning'
-export type Srs = { state: SrsState; due: number; interval: number; ease: number; step: number; reps: number; lapses: number; last?: number }
+// first：第一次学（第一次打分）的时间，用来算今天从词书学了几个新词
+export type Srs = { state: SrsState; due: number; interval: number; ease: number; step: number; reps: number; lapses: number; last?: number; first?: number }
 
 // 单词库：所有模块共用一个（users/{uid}/vocab/{vocabId}），同一个词从不同地方遇到只会多一个来源
 export type VocabKind = 'word' | 'phrase' | 'idiom' | 'slang'
@@ -30,6 +31,9 @@ export type VocabEntry = {
   register?: Register
   dialogue?: Expression['dialogue']
   similar?: string[]
+  // 口语表达：过时的俚语、对话里实际出现的样子（挖空用）
+  dated?: boolean
+  match?: string
   srs: Srs
   createdAt: number
   updatedAt: number

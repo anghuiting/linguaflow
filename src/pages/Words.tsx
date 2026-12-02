@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { IconBack, IconPlus, IconRead, IconSearch, IconWords } from '../icons'
-import { bookBudget } from '../lib/queue'
+import { bookBudget, deckFresh, toIntroduce } from '../lib/queue'
 import { startOfDay } from '../lib/srs'
 import { dashboard } from '../lib/vocab'
 import { useSettings } from '../store/settings'
@@ -85,7 +85,7 @@ function WordsHome({ go }: { go: (v: View) => void }) {
         <span className="flex-1">
           <span className="block text-lg font-semibold">Review</span>
           <span className="block text-sm text-on-blk/70">
-            {d.due} 个到期 · {d.fresh + budget} 个新词
+            {d.due} 个到期 · {deckFresh(vocab, budget).length + (settings.books.length ? toIntroduce(budget, vocab) : 0)} 个新词
           </span>
         </span>
       </button>

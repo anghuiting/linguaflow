@@ -7,7 +7,7 @@
 //   eng_sentences.tsv     https://downloads.tatoeba.org/exports/per_language/eng/eng_sentences.tsv.bz2
 //   transcriptions.csv    https://downloads.tatoeba.org/exports/transcriptions.tar.bz2 （解压；每句中文的简体版本）
 // 例句档不在时只印警告，词书照样产出（没有例句）
-import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 
 const LIMIT = Number(process.argv[2] ?? 40000)
 const root = new URL('..', import.meta.url).pathname
@@ -121,13 +121,20 @@ for (const { head, entry } of phrasal) {
 }
 console.log(`phrasal verbs: ${phrasalKept}`)
 
-const shards = {}
-for (const [k, { entry }] of entries) (shards[shardKey(k)] ??= { entries: {}, forms: {} }).entries[k] = entry
-for (const [f, lemma] of formsOf) if (entries.has(lemma) && f !== lemma) (shards[shardKey(f)] ??= { entries: {}, forms: {} }).forms[f] = lemma
+// 每个原形带上自己的变形（went 在 w 档、go 在 g 档；挖空时要知道 go 的变形有 went）
+const formsByLemma = new Map()
+for (const [f, lemma] of formsOf) if (entries.has(lemma) && f !== lemma) formsByLemma.set(lemma, [...(formsByLemma.get(lemma) ?? []), f])
+for (const [lemma, list] of formsByLemma) entries.get(lemma).entry.x = list
+
+// 每个字母都有一档，「_」放数字、符号开头的（就算是空的也写出来，查不到才不会被当成没网）
+const shards = Object.fromEntries([...'abcdefghijklmnopqrstuvwxyz_'].map((k) => [k, { entries: {}, forms: {} }]))
+for (const [k, { entry }] of entries) shards[shardKey(k)].entries[k] = entry
+for (const [f, lemma] of formsOf) if (entries.has(lemma) && f !== lemma) shards[shardKey(f)].forms[f] = lemma
 
 const dictDir = `${root}public/dict/`
-rmSync(dictDir, { recursive: true, force: true })
+// 只清掉旧的 .json（LICENSE-ECDICT.txt 要留着）
 mkdirSync(dictDir, { recursive: true })
+for (const f of readdirSync(dictDir)) if (f.endsWith('.json')) rmSync(dictDir + f)
 let total = 0
 for (const [k, s] of Object.entries(shards).sort()) {
   const file = `${dictDir}${k}.json`
@@ -178,11 +185,13 @@ if (files.every(existsSync)) {
 // ---------- 词书 ----------
 const booksDir = `${root}public/books/`
 mkdirSync(booksDir, { recursive: true })
+// 口语表达书里已经有的字（bet、extra、chill）不再放进雅思、托福：同一个词只从一个地方来，口语意思和词典意思会合在一起
+const expressionWords = new Set(JSON.parse(readFileSync(`${booksDir}expressions.json`, 'utf8')).items.map((x) => normalize(x.text)))
 for (const [id, name] of [['ielts', 'IELTS'], ['toefl', 'TOEFL']]) {
   const list = [...entries.values()]
     .map((x) => x.entry)
     // 不要初级的：中考（zk）就有的基础词拿掉
-    .filter((e) => e.tags.includes(id) && !e.tags.includes('zk'))
+    .filter((e) => e.tags.includes(id) && !e.tags.includes('zk') && !expressionWords.has(e.w))
     .sort((a, b) => (a.frq || Infinity) - (b.frq || Infinity) || a.w.localeCompare(b.w))
   const words = list.map((e) => {
     const ex = (examples.get(e.w) ?? [])

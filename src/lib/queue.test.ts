@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Srs, VocabEntry } from '../types'
-import { bookBudget, dueCards, freshEntries, nextBookWords } from './queue'
+import { bookBudget, deckFresh, dueCards, freshEntries, nextBookWords, toIntroduce } from './queue'
 import { newSrs } from './srs'
 import { vocabId } from './vocab'
 
@@ -33,14 +33,25 @@ describe('freshEntries', () => {
   })
 })
 
-describe('bookBudget', () => {
-  const fromBook = (n: number, at: number) => Array.from({ length: n }, (_, i) => e(`w${i}`, {}, { createdAt: at, sources: [{ type: 'book', at, book: 'ielts' }] }))
-  it('每日新词数减掉今天已经从词书拿的', () => {
-    expect(bookBudget(10, fromBook(4, now), todayStart)).toBe(6)
-    expect(bookBudget(10, fromBook(12, now), todayStart)).toBe(0)
+describe('bookBudget / deckFresh / toIntroduce', () => {
+  const book = (text: string, p: Partial<VocabEntry> & { first?: number } = {}) => {
+    const { first, ...rest } = p
+    return e(text, first ? { state: 'learning', first } : {}, { sources: [{ type: 'book', at: 0, book: 'ielts' }], ...rest })
+  }
+  it('每日新词数减掉今天第一次学的词书词（昨天学的、随手记的不算）', () => {
+    const list = [book('a', { first: now - 10 }), book('b', { first: now - 20 }), book('c', { first: todayStart - 1 }), e('cap', { state: 'learning', first: now })]
+    expect(bookBudget(10, list, todayStart)).toBe(8)
+    expect(bookBudget(1, list, todayStart)).toBe(0)
   })
-  it('昨天拿的、随手记存的不算', () => {
-    expect(bookBudget(10, [...fromBook(4, todayStart - 1), e('cap', {}, { createdAt: now })], todayStart)).toBe(10)
+  it('这一轮的新词：随手记的全部，词书的最多到额度（先存的先学）', () => {
+    const list = [book('b1', { createdAt: 1 }), e('cap1', {}, { createdAt: 2 }), book('b2', { createdAt: 3 }), book('b3', { createdAt: 4 })]
+    expect(deckFresh(list, 2).map((x) => x.text)).toEqual(['b1', 'cap1', 'b2'])
+    expect(deckFresh(list, 0).map((x) => x.text)).toEqual(['cap1'])
+  })
+  it('等着学的词书新词够了就不再从词书拿', () => {
+    const waiting = [book('b1'), book('b2'), book('b3')]
+    expect(toIntroduce(10, waiting)).toBe(7)
+    expect(toIntroduce(2, waiting)).toBe(0)
   })
 })
 
