@@ -34,7 +34,7 @@
 
 - YouTube 字幕文字拿不到（2026-12 测试：timedtext 和 watch 页面的字幕网址都回空的，要 PoToken）→ Watch 会用「记一下」自己记词
 - 朗读用手机自带的声音，品质看手机；iPhone 可以在设定里下载 Premium 声音
-- 语音输入、录音要 HTTPS，等手机试验结果
+- 朗读在她手机上可以用；语音输入、录音要 HTTPS，还没在她手机上测（第 4 期前补测）
 - Firestore 免费额度：词典和词书是静态档，不放 Firestore
 
 ## 下一步开发任务
