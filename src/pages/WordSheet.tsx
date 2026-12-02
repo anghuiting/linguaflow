@@ -7,7 +7,7 @@ import { speak } from '../lib/speech'
 import { isMastered } from '../lib/srs'
 import { vocabId } from '../lib/vocab'
 import { useSettings } from '../store/settings'
-import { addFromSource, saveEntry, useVocab } from '../store/vocab'
+import { addFromSource, removeEntry, saveEntry, useVocab } from '../store/vocab'
 import type { Accent, Source, VocabEntry } from '../types'
 import { btnGhost, btnPrimary, chip, glass, Loading, Sheet } from '../ui'
 
@@ -158,9 +158,21 @@ function WordSheet({ open, onClose, onLookup }: { open: Open; onClose: () => voi
           {open.source?.sentence && !examples.some((x) => x.en === open.source?.sentence) && <p className={glass + ' p-4 text-[15px]'}>{open.source.sentence}</p>}
 
           {existing && (
-            <p className="text-sm text-muted">
-              已在单词库 · 来源 {existing.sources.length} 个 · {status(existing)}
-            </p>
+            <div className="flex items-center gap-2 text-sm text-muted">
+              <span className="flex-1">
+                已在单词库 · 来源 {existing.sources.length} 个 · {status(existing)}
+              </span>
+              <button
+                className="text-bad active:opacity-60"
+                onClick={() => {
+                  if (!confirm(`从单词库删掉「${existing.text}」？复习纪录也会一起删掉。`)) return
+                  removeEntry(existing.id)
+                  onClose()
+                }}
+              >
+                Remove
+              </button>
+            </div>
           )}
 
           <div className="flex gap-2 pt-1">
