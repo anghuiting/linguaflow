@@ -1,5 +1,5 @@
-// 「用欧路查」：第 0 步在她手机上试出来的连结格式（打不开欧路的话是 null，改用手机的「分享」面板选欧路）
-export const EUDIC_LINK: string | null = null
+// 「用欧路查」：第 0 步在她 iPhone 上试过（2026-12-02），eudic://dict/ 和 eudic://x-callback-url/ 都打得开；设成 null 就改用「分享」面板
+export const EUDIC_LINK: string | null = 'eudic://dict/{w}'
 
 export function eudicHref(word: string, link: string | null = EUDIC_LINK): string | null {
   return link ? link.replace('{w}', encodeURIComponent(word)) : null
