@@ -3,8 +3,10 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { auth } from './firebase'
 import { authChanged } from './store/core'
 import { Logo, NAV_ICONS } from './icons'
+import Capture from './pages/Capture'
 import Login from './pages/Login'
 import Soon from './pages/Soon'
+import { WordSheetHost } from './pages/WordSheet'
 import type { NavPage, Page } from './types'
 import { ErrorBoundary, pageTitle, useBack } from './ui'
 
@@ -47,7 +49,7 @@ function Shell({ email }: { email: string }) {
     watch: <Soon page="watch" />,
     read: <Soon page="read" />,
     speak: <Soon page="speak" />,
-    words: <p className="text-muted">Words（第 1 期稍后完成）</p>,
+    words: <Capture />,
     me: <p className="text-muted">Me（第 1 期稍后完成）</p>,
   }
 
@@ -77,6 +79,8 @@ function Shell({ email }: { email: string }) {
         </header>
         <ErrorBoundary key={page}>{body[page]}</ErrorBoundary>
       </main>
+
+      <WordSheetHost />
 
       {/* 手机：底部浮起来的白色圆角栏，只有图标 */}
       <nav
