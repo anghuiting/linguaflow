@@ -47,7 +47,7 @@ export function suggest(shard: Shard, key: string, max = 5): string[] {
 export const formsOf = (shard: Shard, lemma: string) => Object.keys(shard.forms).filter((f) => shard.forms[f] === lemma)
 
 // Damerau-Levenshtein（相邻两个字母对调算 1）
-function distance(a: string, b: string): number {
+export function distance(a: string, b: string): number {
   const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array<number>(b.length).fill(0)])
   for (let j = 1; j <= b.length; j++) d[0][j] = j
   for (let i = 1; i <= a.length; i++)
