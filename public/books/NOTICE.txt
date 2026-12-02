@@ -1,0 +1,8 @@
+LinguaFlow word books
+
+- Word lists, meanings and phonetics: ECDICT (https://github.com/skywind3000/ECDICT), MIT License — see /dict/LICENSE-ECDICT.txt.
+- Example sentences and their Chinese translations: Tatoeba (https://tatoeba.org), licensed under CC BY 2.0 FR
+  (https://creativecommons.org/licenses/by/2.0/fr/). Each example keeps its source as "Tatoeba #<sentence id>",
+  which links to https://tatoeba.org/sentences/show/<sentence id>. Traditional Chinese translations were replaced by
+  Tatoeba's own simplified transcriptions.
+- expressions.json (American spoken expressions) is original content written for LinguaFlow.
