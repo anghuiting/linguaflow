@@ -120,3 +120,14 @@ describe('formsOf 用词条自己带的变形', () => {
     expect(formsOf(s, 'go').sort()).toEqual(['going', 'gone', 'went'])
   })
 })
+
+describe('lookup 缩写', () => {
+  it('U.S. 查到 usa（不是 us「我们」）、U.K. 查到 uk', async () => {
+    const shards: Record<string, Shard> = { u: { entries: { usa: e('usa', 2000), us: e('us', 50), uk: e('uk', 3000) }, forms: {} } }
+    const load = async (k: string) => shards[k] ?? { entries: {}, forms: {} }
+    const r = await lookup('U.S.', load)
+    expect(r.status === 'found' && r.entry.w).toBe('usa')
+    const k = await lookup('U.K.’s', load)
+    expect(k.status === 'found' && k.entry.w).toBe('uk')
+  })
+})

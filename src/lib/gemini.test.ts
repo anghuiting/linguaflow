@@ -20,7 +20,8 @@ describe('pickModel', () => {
 
 describe('geminiError', () => {
   it('额度用完、钥匙不对、没网、其他', () => {
-    expect(geminiError(429, '')).toBe('今天的免费额度用完了，明天再试')
+    expect(geminiError(429, 'quota_metric: GenerateRequestsPerDayPerProjectPerModel')).toBe('今天的免费额度用完了，明天再试')
+    expect(geminiError(429, 'GenerateRequestsPerMinutePerProjectPerModel')).toBe('请求太多，等一分钟再试')
     expect(geminiError(400, '{"error":{"message":"API key not valid"}}')).toBe('钥匙好像不对，去 Me 重新贴一次')
     expect(geminiError(403, 'API key expired')).toBe('钥匙好像不对，去 Me 重新贴一次')
     expect(geminiError(0, '')).toBe('没网，连网后再翻译')

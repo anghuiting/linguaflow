@@ -32,8 +32,11 @@ export function useStudyTimer(active: boolean) {
   useEffect(() => {
     if (!active) return
     const touch = () => (lastInput.current = Date.now())
+    // 卷动（电脑上用触控板、滚轮读文章）也算有在学
     addEventListener('pointerdown', touch)
     addEventListener('keydown', touch)
+    addEventListener('wheel', touch, { passive: true })
+    addEventListener('scroll', touch, { passive: true })
     const t = setInterval(() => {
       const r = tick(carry.current, 15, document.visibilityState === 'visible', (Date.now() - lastInput.current) / 1000)
       carry.current = r.carrySec
@@ -46,6 +49,8 @@ export function useStudyTimer(active: boolean) {
       clearInterval(t)
       removeEventListener('pointerdown', touch)
       removeEventListener('keydown', touch)
+      removeEventListener('wheel', touch)
+      removeEventListener('scroll', touch)
     }
   }, [active])
 }

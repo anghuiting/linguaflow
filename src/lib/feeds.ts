@@ -47,14 +47,24 @@ export function parseRss(xml: string): FeedItem[] {
 export function cnnLinks(html: string, now: number, days: number): string[] {
   const out = new Set<string>()
   for (const [, path, y, m, d] of html.matchAll(/href="(\/(\d{4})\/(\d{2})\/(\d{2})\/[^"#?]+)"/g)) {
-    if (/\/(video|gallery|live-news)\//.test(path)) continue
+    if (isVideoUrl(path)) continue
     if (new Date(+y, +m - 1, +d).getTime() < now - days * 86_400_000) continue
     out.add('https://edition.cnn.com' + path)
   }
   return [...out]
 }
 
-export const cleanUrl = (url: string) => url.replace(/[?#].*$/, '').replace(/^http:/, 'https:')
+// 去掉参数、# 和结尾的斜线；http 改 https；bbc.com 和 bbc.co.uk 是同一篇
+export const cleanUrl = (url: string) =>
+  url
+    .replace(/[?#].*$/, '')
+    .replace(/^http:/, 'https:')
+    .replace(/^https:\/\/(www\.)?bbc\.com\//, 'https://www.bbc.co.uk/')
+    .replace(/(.)\/$/, '$1')
+    .replace(/^(https:\/\/[^/]+)$/, '$1/')
+
+// 影片、直播、图集：没有文章可以读
+export const isVideoUrl = (url: string) => /\/(videos?|av|gallery|live-news)\//.test(url)
 
 // 文章 id：去掉参数后的网址算 FNV-1a 64 位元（同一篇不会存两份）
 export function articleId(url: string): string {
@@ -68,12 +78,14 @@ export function articleId(url: string): string {
 
 // 抽出来的段落：拿掉太短的（图片说明）、全部大写的、订阅和广告、网站的提示、和标题一样的、重复的
 const JUNK = /^(sign up|get our|read more|watch:|image source|copyright|something isn.t loading)/i
+// 记者署名、更新说明（出现在段落里任何地方）
+const NOTE = /contributed to this (report|article|story)|this (headline and )?story (has|have) been updated/i
 export function cleanParagraphs(ps: string[], title = ''): string[] {
   const seen = new Set<string>([title.replace(/\s+/g, ' ').trim()])
   return ps
     .map((p) => p.replace(/\s+/g, ' ').trim())
     .filter((p) => {
-      if (p.length < 40 || !/[a-z]/.test(p) || JUNK.test(p) || seen.has(p)) return false
+      if (p.length < 40 || !/[a-z]/.test(p) || JUNK.test(p) || NOTE.test(p) || seen.has(p)) return false
       seen.add(p)
       return true
     })

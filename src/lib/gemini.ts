@@ -19,23 +19,31 @@ export function pickModel(models: GeminiModel[]): string | null {
 
 // 出错时给她看的话（status 0 = 没网）
 export function geminiError(status: number, body: string): string {
-  if (status === 429) return '今天的免费额度用完了，明天再试'
+  // 429 有每分钟和每天两种限制
+  if (status === 429) return /PerDay/i.test(body) ? '今天的免费额度用完了，明天再试' : '请求太多，等一分钟再试'
   if ([400, 401, 403].includes(status) && /api key/i.test(body)) return '钥匙好像不对，去 Me 重新贴一次'
   if (status === 0) return '没网，连网后再翻译'
   return `翻译失败（错误 ${status}）`
 }
 
-export class GeminiError extends Error {}
+export class GeminiError extends Error {
+  constructor(
+    message: string,
+    public status = 0,
+  ) {
+    super(message)
+  }
+}
 
 async function call(path: string, key: string, init?: RequestInit) {
   let r: Response
   try {
     r = await fetch(`${API}/${path}`, { ...init, headers: { 'content-type': 'application/json', 'x-goog-api-key': key, ...init?.headers } })
   } catch {
-    throw new GeminiError(geminiError(0, ''))
+    throw new GeminiError(geminiError(0, ''), 0)
   }
   const body = await r.text()
-  if (!r.ok) throw new GeminiError(geminiError(r.status, body))
+  if (!r.ok) throw new GeminiError(geminiError(r.status, body), r.status)
   return JSON.parse(body)
 }
 

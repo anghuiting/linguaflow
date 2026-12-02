@@ -54,6 +54,8 @@ export type News = {
   level: Level
   words: number
   minutes: number
+  // 拿不到全文（付费墙、网站改版）：只有标题、摘要和连结
+  partial?: boolean
   readAt?: number
   saved?: boolean
 }

@@ -56,3 +56,35 @@ describe('estimateLevel', () => {
     expect(estimateLevel([...easy, 'Zelenskyy', 'Kyiv', 'Brussels'], rank)).toBe('B1')
   })
 })
+
+describe('sentenceAt 遇到缩写不会切断', () => {
+  it('U.S.、Sen.、Gov. 后面接大写也是同一句', () => {
+    const a = 'The U.S. Senate voted 52-48 to confirm him. Then it adjourned.'
+    expect(sentenceAt(a, a.indexOf('Senate'))).toBe('The U.S. Senate voted 52-48 to confirm him.')
+    const b = 'Sen. Chuck Schumer said it was over. Then he left.'
+    expect(sentenceAt(b, b.indexOf('Schumer'))).toBe('Sen. Chuck Schumer said it was over.')
+    const c = 'Gov. Gavin Newsom signed it.'
+    expect(sentenceAt(c, c.indexOf('signed'))).toBe('Gov. Gavin Newsom signed it.')
+  })
+})
+
+describe('tokenize 其他语言的字母、所有格、网域', () => {
+  const words = (s: string) => tokenize(s).filter((x) => x.word).map((x) => x.t)
+  it('café、naïve、José、Müller 是完整的字', () => {
+    expect(words('café naïve José Müller')).toEqual(['café', 'naïve', 'José', 'Müller'])
+  })
+  it("U.K.’s 是一个字，不会剩一个 s", () => {
+    expect(words('The U.K.’s economy')).toEqual(['The', 'U.K.’s', 'economy'])
+  })
+  it('cnn.com 这种网域不能点', () => {
+    expect(words('Visit cnn.com today')).toEqual(['Visit', 'today'])
+  })
+})
+
+describe('estimateLevel 缩写、所有格、连字号', () => {
+  const easy = new Set(['world', 'do', 'not', 'ex', 'wife', 'the', 'is', 'big', 'a', 'man'])
+  const rank = (w: string) => (easy.has(w) ? 100 : undefined)
+  it("world’s、don’t、ex-wife's 都算简单字", () => {
+    expect(estimateLevel(['the', 'world’s', 'is', 'big', 'don’t', "ex-wife's", 'a', 'man', 'the', 'big'], rank)).toBe('B1')
+  })
+})

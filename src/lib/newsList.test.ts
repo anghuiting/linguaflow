@@ -38,6 +38,11 @@ describe('easiestUnread', () => {
     const y = news({ published: now - 30 * H, level: 'C1' })
     expect(easiestUnread([y, news({ published: now - 5 * 24 * H, level: 'B1' })], now)).toBe(y)
   })
+  it('只有摘要的（拿不到全文）不推荐', () => {
+    const partial = news({ level: 'B1', minutes: 1, partial: true })
+    const full = news({ level: 'C1', minutes: 9 })
+    expect(easiestUnread([partial, full], now)).toBe(full)
+  })
   it('全部读过回 undefined', () => {
     expect(easiestUnread([news({ readAt: now })], now)).toBeUndefined()
   })

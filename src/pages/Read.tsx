@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { IconRead } from '../icons'
 import { SOURCES, type SourceId } from '../lib/feeds'
 import { filterNews, visibleNews } from '../lib/newsList'
@@ -24,7 +24,17 @@ export default function Read({ open: initial }: { open?: string }) {
   const [source, setSource] = useState<SourceId | 'all'>('all')
   const [level, setLevel] = useState<Level | 'all'>('all')
   const [saved, setSaved] = useState(false)
-  useBack(() => setOpen(undefined), !!open)
+  // 打开文章时卷到最上面；回列表时回到原来卷到的地方
+  const listY = useRef(0)
+  useBack(() => {
+    setOpen(undefined)
+    requestAnimationFrame(() => scrollTo(0, listY.current))
+  }, !!open)
+  const openArticle = (id: string) => {
+    listY.current = scrollY
+    setOpen(id)
+    requestAnimationFrame(() => scrollTo(0, 0))
+  }
 
   if (!all) return <Loading />
   const article = open && all.find((n) => n.id === open)
@@ -70,14 +80,15 @@ export default function Read({ open: initial }: { open?: string }) {
             <p className="mt-2 mb-2 px-1 text-xs font-semibold text-muted">{label}</p>
             <div className="space-y-2">
               {items.map((n) => (
-                <button key={n.id} onClick={() => setOpen(n.id)} className={glass + ` block w-full p-4 text-left active:opacity-60 ${n.readAt ? 'opacity-55' : ''}`}>
+                <button key={n.id} onClick={() => openArticle(n.id)} className={glass + ` block w-full p-4 text-left active:opacity-60 ${n.readAt ? 'opacity-55' : ''}`}>
                   <p className="text-[11px] font-semibold tracking-wide text-lav-deep uppercase">
                     {SOURCES[n.source].name}
                     {n.saved && <span className="ml-2 text-muted normal-case">· Saved</span>}
                   </p>
                   <p className="mt-1 line-clamp-2 font-semibold">{n.title}</p>
                   <p className="mt-1 text-xs text-muted">
-                    {n.level} · {n.minutes} min{n.readAt ? ' · Read' : ''}
+                    {n.partial ? 'Summary only' : `${n.level} · ${n.minutes} min`}
+                    {n.readAt ? ' · Read' : ''}
                   </p>
                 </button>
               ))}

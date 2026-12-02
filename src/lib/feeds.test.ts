@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { articleId, cleanParagraphs, cleanUrl, cnnLinks, parseRss, SOURCES } from './feeds'
+import { articleId, cleanParagraphs, cleanUrl, cnnLinks, isVideoUrl, parseRss, SOURCES } from './feeds'
 
 const RSS = `<?xml version="1.0"?><rss><channel><title>BBC</title>
 <item><title><![CDATA[Fish &amp; chips: a <b>love</b> story]]></title>
@@ -78,5 +78,30 @@ describe('SOURCES', () => {
     expect(SOURCES.bbc.feeds?.length).toBeGreaterThan(0)
     expect(SOURCES.npr.feeds?.[0]).toBe('https://feeds.npr.org/1001/rss.xml')
     expect(SOURCES.cnn.home).toBe('https://edition.cnn.com/')
+  })
+})
+
+describe('cleanUrl 斜线和 BBC 的两个网域', () => {
+  it('结尾的斜线拿掉；bbc.com 和 bbc.co.uk 当成同一个', () => {
+    expect(cleanUrl('https://www.npr.org/2026/12/02/x/')).toBe('https://www.npr.org/2026/12/02/x')
+    expect(cleanUrl('https://www.bbc.com/news/articles/abc')).toBe('https://www.bbc.co.uk/news/articles/abc')
+  })
+})
+
+describe('isVideoUrl', () => {
+  it('影片页不抓', () => {
+    expect(isVideoUrl('https://www.bbc.co.uk/news/videos/c123')).toBe(true)
+    expect(isVideoUrl('https://www.bbc.co.uk/news/av/world-1')).toBe(true)
+    expect(isVideoUrl('https://edition.cnn.com/2026/12/01/us/video/x')).toBe(true)
+    expect(isVideoUrl('https://www.bbc.co.uk/news/articles/abc')).toBe(false)
+  })
+})
+
+describe('cleanParagraphs 记者署名和更新说明', () => {
+  it('contributed to this report / headline and story have been updated 拿掉', () => {
+    const body = 'The storm brought heavy rain to the coast and closed several roads on Tuesday.'
+    expect(
+      cleanParagraphs([body, "CNN's Jane Doe and John Smith contributed to this report.", 'This headline and story have been updated with additional developments.', "NPR's Ayesha Rascoe contributed to this article."]),
+    ).toEqual([body])
   })
 })
