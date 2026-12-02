@@ -3,6 +3,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { auth } from './firebase'
 import { authChanged } from './store/core'
 import { Logo, NAV_ICONS } from './icons'
+import Home from './pages/Home'
 import Login from './pages/Login'
 import Soon from './pages/Soon'
 import Words from './pages/Words'
@@ -17,6 +18,11 @@ const NAV: { id: NavPage; label: string }[] = [
   { id: 'speak', label: 'Speak' },
   { id: 'words', label: 'Words' },
 ]
+// 称呼：邮箱 @ 前面那段，第一个字母大写（Me 里可以改，见 Task 14）
+const nameOf = (email: string) => {
+  const n = email.split('@')[0].split(/[._-]/)[0]
+  return n ? n[0].toUpperCase() + n.slice(1) : 'there'
+}
 const TITLES: Record<Page, string> = { home: 'Home', watch: 'Watch', read: 'Read', speak: 'Speak', words: 'Words', me: 'Me' }
 
 export default function App() {
@@ -37,19 +43,30 @@ export default function App() {
 
 function Shell({ email }: { email: string }) {
   const [page, setPage] = useState<Page>('home')
+  // 从 Home 点 Review：进 Words 直接打开复习
+  const [wordsStart, setWordsStart] = useState<'home' | 'review'>('home')
   // 不在 Home 时按手机返回键回 Home
   useBack(() => setPage('home'), page !== 'home')
   const go = (p: Page) => {
+    setWordsStart('home')
     setPage(p)
     scrollTo(0, 0)
   }
 
   const body: Record<Page, ReactNode> = {
-    home: <p className="text-muted">Home（第 1 期稍后完成）</p>,
+    home: (
+      <Home
+        name={nameOf(email)}
+        onReview={() => {
+          go('words')
+          setWordsStart('review')
+        }}
+      />
+    ),
     watch: <Soon page="watch" />,
     read: <Soon page="read" />,
     speak: <Soon page="speak" />,
-    words: <Words onHome={() => go('home')} />,
+    words: <Words start={wordsStart} />,
     me: <p className="text-muted">Me（第 1 期稍后完成）</p>,
   }
 

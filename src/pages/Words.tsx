@@ -16,8 +16,8 @@ import Triage from './Triage'
 type View = { v: 'home' } | { v: 'review' } | { v: 'books' } | { v: 'triage'; book: BookId } | { v: 'library' } | { v: 'capture' }
 
 // Words 页里面的小页（复习、词书、过筛、单词库、随手记）：按返回回到上一层
-export default function Words({ onHome }: { onHome: () => void }) {
-  const [view, setView] = useState<View>({ v: 'home' })
+export default function Words({ start = 'home' }: { start?: 'home' | 'review' }) {
+  const [view, setView] = useState<View>({ v: start })
   const back = () => setView(view.v === 'triage' ? { v: 'books' } : { v: 'home' })
   useBack(back, view.v !== 'home')
   const go = (v: View) => {
@@ -30,7 +30,7 @@ export default function Words({ onHome }: { onHome: () => void }) {
   if (view.v === 'triage') return <Sub title="Sort out" onBack={back}><Triage book={view.book} onDone={back} /></Sub>
   if (view.v === 'library') return <Sub title="Library" onBack={back}><Library /></Sub>
   if (view.v === 'capture') return <Sub title="Capture" onBack={back}><Capture /></Sub>
-  return <WordsHome go={go} onHome={onHome} />
+  return <WordsHome go={go} />
 }
 
 function Sub({ title, onBack, children }: { title: string; onBack: () => void; children: ReactNode }) {
@@ -47,7 +47,7 @@ function Sub({ title, onBack, children }: { title: string; onBack: () => void; c
   )
 }
 
-function WordsHome({ go }: { go: (v: View) => void; onHome: () => void }) {
+function WordsHome({ go }: { go: (v: View) => void }) {
   const vocab = useVocab()
   const known = useKnown()
   const settings = useSettings()
