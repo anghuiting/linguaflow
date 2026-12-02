@@ -1,0 +1,149 @@
+<style>
+  .pp { display:flex; gap:22px; justify-content:center; flex-wrap:wrap; padding:10px 0 4px; }
+  .ph {
+    --ink:#16141A; --muted:#6F6B78; --lav:#B9B0F0; --lavs:#ECE8FC; --pink:#F4B3CB; --pinks:#FBE4EE; --blk:#141317;
+    width:290px; height:610px; border-radius:40px; overflow:hidden; position:relative; text-align:left;
+    background:linear-gradient(165deg,#E4DFF7 0%,#EFE5F4 55%,#F8E2EC 100%);
+    color:var(--ink); box-shadow:0 14px 40px rgba(110,90,150,.18);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Helvetica Neue",sans-serif;
+    font-size:14px; line-height:1.3;
+  }
+  .ph .big, .ph .streak, .ph .item .t, .ph .item .min { white-space:nowrap; }
+  .ph .item .m { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:150px; }
+  .ph svg { display:block; }
+  .ph .glass { background:rgba(255,255,255,.72); border:1px solid rgba(255,255,255,.9); border-radius:22px;
+               box-shadow:0 6px 20px rgba(120,100,160,.08); backdrop-filter:blur(10px); }
+  .ph .top { display:flex; align-items:center; gap:8px; padding:26px 18px 0; }
+  .ph .logo { width:34px; height:34px; border-radius:11px; background:var(--blk); color:#fff; display:flex; align-items:center; justify-content:center; }
+  .ph .tile { width:34px; height:34px; border-radius:11px; background:rgba(255,255,255,.8); display:flex; align-items:center; justify-content:center; color:var(--ink); }
+  .ph .av { width:34px; height:34px; border-radius:11px; background:linear-gradient(135deg,var(--lav),var(--pink)); color:#fff; font-weight:650; font-size:14px; display:flex; align-items:center; justify-content:center; }
+  .ph .sp { flex:1; }
+  .ph h1 { font-size:24px; font-weight:650; letter-spacing:-.02em; margin:16px 20px 12px; line-height:1.15; }
+  .ph .body { padding:0 14px; }
+
+  .ph .goal { display:flex; align-items:center; gap:12px; padding:12px 14px; }
+  .ph .big { font-size:16px; font-weight:650; }
+  .ph .sub { font-size:11.5px; color:var(--muted); margin-top:1px; }
+  .ph .streak { margin-left:auto; background:var(--blk); color:#fff; border-radius:999px; padding:5px 10px; font-size:12px; font-weight:600; display:flex; align-items:center; gap:4px; }
+
+  .ph .lbl { font-size:12px; font-weight:600; color:var(--muted); margin:14px 6px 7px; }
+  .ph .item { display:flex; align-items:center; gap:10px; padding:8px 10px; border-radius:16px; margin-bottom:6px; }
+  .ph .item .ic { width:30px; height:30px; border-radius:10px; background:#fff; display:flex; align-items:center; justify-content:center; flex:none; }
+  .ph .item.done .ic { background:var(--lavs); color:#6A5FD0; }
+  .ph .item .t { font-size:13.5px; font-weight:550; }
+  .ph .item .m { font-size:11px; color:var(--muted); margin-top:1px; }
+  .ph .item .min { margin-left:auto; font-size:11.5px; color:var(--muted); flex:none; }
+  .ph .item.next { background:var(--blk); color:#fff; box-shadow:0 6px 16px rgba(20,19,23,.25); }
+  .ph .item.next .ic { background:#fff; color:var(--blk); }
+  .ph .item.next .m, .ph .item.next .min { color:rgba(255,255,255,.7); }
+
+  .ph .wotd { padding:12px 14px; background:linear-gradient(135deg,rgba(255,255,255,.8),rgba(251,228,238,.85)); }
+  .ph .wotd .w { display:flex; align-items:baseline; gap:8px; }
+  .ph .wotd .word { font-size:17px; font-weight:650; }
+  .ph .wotd .ipa { font-size:11.5px; color:var(--muted); }
+  .ph .wotd .cn { font-size:12.5px; margin-top:3px; }
+  .ph .wotd .spk { margin-left:auto; align-self:center; }
+
+  .ph .nav { position:absolute; left:14px; right:14px; bottom:14px; height:56px; border-radius:20px;
+             background:rgba(255,255,255,.85); box-shadow:0 8px 24px rgba(120,100,160,.15);
+             display:flex; justify-content:space-around; align-items:center; }
+  .ph .nav span { width:40px; height:40px; border-radius:13px; display:flex; align-items:center; justify-content:center; color:var(--muted); }
+  .ph .nav span.on { background:var(--blk); color:#fff; }
+
+  /* drill */
+  .ph .q { padding:14px; }
+  .ph .qn { display:flex; align-items:center; gap:8px; font-size:14px; font-weight:600; }
+  .ph .qn b { width:26px; height:26px; border-radius:9px; background:#fff; display:flex; align-items:center; justify-content:center; font-size:12px; }
+  .ph .sent { display:flex; flex-wrap:wrap; gap:6px; margin-top:12px; align-items:center; font-size:13px; }
+  .ph .chip { background:#fff; border-radius:11px; padding:6px 10px; font-size:13px; box-shadow:0 2px 6px rgba(120,100,160,.08); }
+  .ph .blank { width:60px; height:29px; border-radius:11px; background:linear-gradient(180deg,#FBE4EE,#F6C6D8); }
+  .ph .blank.filled { width:auto; background:var(--lavs); padding:6px 10px; height:auto; color:#4B3FB8; font-weight:600; }
+  .ph .bank { display:flex; flex-wrap:wrap; gap:7px; margin-top:12px; padding-top:12px; border-top:1px dashed rgba(110,90,150,.2); }
+  .ph .bank .chip.drag { background:var(--blk); color:#fff; transform:rotate(-6deg); box-shadow:0 8px 18px rgba(20,19,23,.3); }
+  .ph .bank .chip.used { opacity:.35; }
+  .ph .hint { font-size:11.5px; color:var(--muted); margin:12px 4px 0; line-height:1.5; }
+  .ph .hint span { background:var(--pinks); border-radius:6px; padding:1px 5px; color:var(--ink); }
+  .ph .cta { margin:14px 0 0; background:var(--blk); color:#fff; border-radius:16px; height:46px; display:flex; align-items:center; justify-content:center; font-weight:600; font-size:14.5px; }
+  .ph .prog { height:6px; border-radius:6px; background:rgba(255,255,255,.7); margin:0 20px; overflow:hidden; }
+  .ph .prog i { display:block; height:100%; width:25%; background:linear-gradient(90deg,var(--lav),var(--pink)); border-radius:6px; }
+</style>
+
+<h2>这种感觉对吗？</h2>
+<p class="subtitle">照你发的图改的：淡紫到粉的渐变底、半透明白卡片、选中的东西用黑色、线条图标。左边是首页，右边是语法练习（拖词填空，就是你图里那种）。</p>
+
+<div class="pp">
+
+  <!-- Home -->
+  <div class="ph">
+    <div class="top">
+      <div class="logo"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7c4 0 4 10 8 10s4-10 8-10"/></svg></div>
+      <div class="sp"></div>
+      <div class="tile"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg></div>
+      <div class="av">E</div>
+    </div>
+    <h1>Good evening,<br>Eleanor</h1>
+    <div class="body">
+      <div class="glass goal">
+        <svg width="50" height="50" viewBox="0 0 60 60"><defs><linearGradient id="g1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#B9B0F0"/><stop offset="1" stop-color="#F4B3CB"/></linearGradient></defs><circle cx="30" cy="30" r="25" fill="none" stroke="#fff" stroke-width="6"/><circle cx="30" cy="30" r="25" fill="none" stroke="url(#g1)" stroke-width="6" stroke-linecap="round" stroke-dasharray="110 157" transform="rotate(-90 30 30)"/></svg>
+        <div><div class="big">14 / 20 min</div><div class="sub">Today's goal</div></div>
+        <div class="streak"><svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2c1 3.5 5 6 5 11a5 5 0 0 1-10 0c0-2.2 1.2-3.8 2.4-4.8.1 1.8.9 3 2.1 3.3C11 8.5 10.6 5.4 12 2z"/></svg>12 days</div>
+      </div>
+
+      <div class="lbl">Today</div>
+      <div class="item done glass"><span class="ic"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><div><div class="t">Review</div><div class="m">23 words</div></div><span class="min">5 min</span></div>
+      <div class="item next"><span class="ic"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l6-3.5z"/></svg></span><div><div class="t">Watch</div><div class="m">A day in my life in NYC</div></div><span class="min">8 min</span></div>
+      <div class="item glass"><span class="ic"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4.5h6a4 4 0 0 1 4 4V20a3 3 0 0 0-3-3H2z"/><path d="M22 4.5h-6a4 4 0 0 0-4 4V20a3 3 0 0 1 3-3h7z"/></svg></span><div><div class="t">Read</div><div class="m">VOA · Why we need more sleep</div></div><span class="min">6 min</span></div>
+      <div class="item glass"><span class="ic"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5 10.5v.5a7 7 0 0 0 14 0v-.5M12 18v3.5"/></svg></span><div><div class="t">Speak</div><div class="m">Unit 1 · Hotel check-in</div></div><span class="min">5 min</span></div>
+    </div>
+    <div class="nav">
+      <span class="on"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9v11.5h13V9"/></svg></span>
+      <span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l6-3.5z"/></svg></span>
+      <span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4.5h6a4 4 0 0 1 4 4V20a3 3 0 0 0-3-3H2z"/><path d="M22 4.5h-6a4 4 0 0 0-4 4V20a3 3 0 0 1 3-3h7z"/></svg></span>
+      <span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5 10.5v.5a7 7 0 0 0 14 0v-.5M12 18v3.5"/></svg></span>
+      <span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="14" height="14" rx="2.5"/><path d="M7 3h11.5A2.5 2.5 0 0 1 21 5.5V17"/></svg></span>
+    </div>
+  </div>
+
+  <!-- Drill -->
+  <div class="ph">
+    <div class="top">
+      <div class="tile"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></div>
+      <div style="font-size:13px;font-weight:600;margin-left:4px">Tenses · Past perfect</div>
+      <div class="sp"></div>
+      <div style="font-size:12px;color:var(--muted)">2 / 8</div>
+    </div>
+    <div style="height:14px"></div>
+    <div class="prog"><i></i></div>
+    <h1 style="font-size:19px;margin-top:14px">Put the words in the right place</h1>
+    <div class="body">
+      <div class="glass q">
+        <div class="qn"><b>2</b>Fill in the blanks</div>
+        <div class="sent">
+          <span class="chip">By the time we</span>
+          <span class="blank filled">arrived</span>
+          <span class="chip">, the movie</span>
+          <span class="blank"></span>
+          <span class="chip">already</span>
+          <span class="chip">started.</span>
+        </div>
+        <div class="bank">
+          <span class="chip used">arrived</span>
+          <span class="chip drag">had</span>
+          <span class="chip">has</span>
+          <span class="chip">was</span>
+          <span class="chip">arrive</span>
+        </div>
+      </div>
+      <div class="hint">提示：在"过去"之前就已经发生的事 → <span>had + 过去分词</span></div>
+      <div class="cta">Check</div>
+    </div>
+    <div class="nav">
+      <span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9v11.5h13V9"/></svg></span>
+      <span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l6-3.5z"/></svg></span>
+      <span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4.5h6a4 4 0 0 1 4 4V20a3 3 0 0 0-3-3H2z"/><path d="M22 4.5h-6a4 4 0 0 0-4 4V20a3 3 0 0 1 3-3h7z"/></svg></span>
+      <span class="on"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5 10.5v.5a7 7 0 0 0 14 0v-.5M12 18v3.5"/></svg></span>
+      <span><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="14" height="14" rx="2.5"/><path d="M7 3h11.5A2.5 2.5 0 0 1 21 5.5V17"/></svg></span>
+    </div>
+  </div>
+
+</div>

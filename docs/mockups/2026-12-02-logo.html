@@ -1,0 +1,51 @@
+<style>
+  .lg-row { display:flex; gap:18px; flex-wrap:wrap; justify-content:center; }
+  .lg { flex:1 1 200px; max-width:240px; border-radius:22px; padding:22px 16px 16px; text-align:center;
+        background:linear-gradient(165deg,#E4DFF7 0%,#EFE5F4 55%,#F8E2EC 100%); color:#16141A; cursor:pointer;
+        font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC",sans-serif; border:2px solid transparent; }
+  .lg.selected { border-color:#16141A; }
+  .lg .big { width:84px; height:84px; border-radius:26px; margin:0 auto; display:flex; align-items:center; justify-content:center; box-shadow:0 10px 24px rgba(20,19,23,.18); }
+  .lg .big svg { width:50px; height:50px; }
+  .lg .bar { margin:18px auto 0; width:190px; display:flex; align-items:center; gap:8px; background:rgba(255,255,255,.7); border-radius:16px; padding:8px; }
+  .lg .small { width:34px; height:34px; border-radius:11px; display:flex; align-items:center; justify-content:center; flex:none; }
+  .lg .small svg { width:20px; height:20px; }
+  .lg .name { font-size:14px; font-weight:650; letter-spacing:-.01em; }
+  .lg .home { margin:14px auto 0; width:64px; text-align:center; font-size:10.5px; color:#6F6B78; }
+  .lg .home .ic { width:56px; height:56px; border-radius:14px; margin:0 auto 4px; display:flex; align-items:center; justify-content:center; }
+  .lg .home .ic svg { width:32px; height:32px; }
+  .lg h3 { margin:14px 0 2px; font-size:15px; }
+  .lg p { margin:0; font-size:12.5px; color:#6F6B78; }
+  .blk { background:#141317; color:#fff; }
+  .grd { background:linear-gradient(140deg,#B9B0F0,#F4B3CB); color:#fff; }
+</style>
+
+<h2>Logo 圆润一点：挑一个</h2>
+<p class="subtitle">每个都放大看、在顶栏的大小、还有加到手机桌面的样子。点一下可以选。</p>
+
+<div class="lg-row">
+
+  <div class="lg" data-choice="soft-wave" onclick="toggleSelect(this)">
+    <div class="big blk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 12.5c1.4-3.4 3.4-3.4 4.8 0s3.4 3.4 4.8 0 3.4-3.4 4.8 0"/></svg></div>
+    <div class="bar"><div class="small blk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M3.5 12.5c1.4-3.4 3.4-3.4 4.8 0s3.4 3.4 4.8 0 3.4-3.4 4.8 0"/></svg></div><span class="name">LinguaFlow</span></div>
+    <div class="home"><div class="ic blk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M3.5 12.5c1.4-3.4 3.4-3.4 4.8 0s3.4 3.4 4.8 0 3.4-3.4 4.8 0"/></svg></div>LinguaFlow</div>
+    <h3>A · 柔和的波浪</h3>
+    <p>原本的线改成圆滑的波浪，像声音在流动。</p>
+  </div>
+
+  <div class="lg" data-choice="bubble" onclick="toggleSelect(this)">
+    <div class="big blk"><svg viewBox="0 0 24 24"><path fill="#fff" d="M12 3.5c4.9 0 8.5 3.3 8.5 7.6s-3.6 7.6-8.5 7.6c-1 0-2-.1-2.9-.4L5.4 20.2c-.6.3-1.2-.2-1-.8l.9-3.1C4.1 14.9 3.5 13.1 3.5 11.1c0-4.3 3.6-7.6 8.5-7.6z"/><path d="M7.6 11.4c.9-1.9 2-1.9 2.9 0s2 1.9 2.9 0 2-1.9 2.9 0" fill="none" stroke="#141317" stroke-width="1.7" stroke-linecap="round"/></svg></div>
+    <div class="bar"><div class="small blk"><svg viewBox="0 0 24 24"><path fill="#fff" d="M12 3.5c4.9 0 8.5 3.3 8.5 7.6s-3.6 7.6-8.5 7.6c-1 0-2-.1-2.9-.4L5.4 20.2c-.6.3-1.2-.2-1-.8l.9-3.1C4.1 14.9 3.5 13.1 3.5 11.1c0-4.3 3.6-7.6 8.5-7.6z"/><path d="M7.6 11.4c.9-1.9 2-1.9 2.9 0s2 1.9 2.9 0 2-1.9 2.9 0" fill="none" stroke="#141317" stroke-width="1.9" stroke-linecap="round"/></svg></div><span class="name">LinguaFlow</span></div>
+    <div class="home"><div class="ic blk"><svg viewBox="0 0 24 24"><path fill="#fff" d="M12 3.5c4.9 0 8.5 3.3 8.5 7.6s-3.6 7.6-8.5 7.6c-1 0-2-.1-2.9-.4L5.4 20.2c-.6.3-1.2-.2-1-.8l.9-3.1C4.1 14.9 3.5 13.1 3.5 11.1c0-4.3 3.6-7.6 8.5-7.6z"/><path d="M7.6 11.4c.9-1.9 2-1.9 2.9 0s2 1.9 2.9 0 2-1.9 2.9 0" fill="none" stroke="#141317" stroke-width="1.7" stroke-linecap="round"/></svg></div>LinguaFlow</div>
+    <h3>B · 对话泡泡</h3>
+    <p>圆圆的白色对话框，里面一道小波浪：说话 + 流动。</p>
+  </div>
+
+  <div class="lg" data-choice="gradient-wave" onclick="toggleSelect(this)">
+    <div class="big grd"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M3.5 12.5c1.4-3.4 3.4-3.4 4.8 0s3.4 3.4 4.8 0 3.4-3.4 4.8 0"/></svg></div>
+    <div class="bar"><div class="small grd"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M3.5 12.5c1.4-3.4 3.4-3.4 4.8 0s3.4 3.4 4.8 0 3.4-3.4 4.8 0"/></svg></div><span class="name">LinguaFlow</span></div>
+    <div class="home"><div class="ic grd"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M3.5 12.5c1.4-3.4 3.4-3.4 4.8 0s3.4 3.4 4.8 0 3.4-3.4 4.8 0"/></svg></div>LinguaFlow</div>
+    <h3>C · 渐变底的波浪</h3>
+    <p>跟 A 一样的波浪，底色换成紫到粉的渐变，比较柔。</p>
+  </div>
+
+</div>
