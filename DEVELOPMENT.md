@@ -2,7 +2,7 @@
 
 ## 目前阶段
 
-第 1 期（基础 + Words）完成，等她在手机上试用。计划：`docs/plans/2026-12-02-phase0-1-words.md`。
+第 2 期（Read）完成。计划：`docs/plans/2026-12-02-phase2-read.md`（第 1 期：`docs/plans/2026-12-02-phase0-1-words.md`，已上线）。
 
 ## 已完成的功能
 
@@ -17,14 +17,15 @@
 - 单词库搜索和筛选（状态、种类、来源）、已认识的词可以移回
 - Home：今日目标圈、连续天数、Review、每日一句口语
 - Me：称呼、每日目标、每天新词数、口音、导出备份、登出
+- 第 2 期 Read：BBC、CNN、NPR 每 6 小时自动更新（VOA 英文停更，用 NPR 代替）；新闻列表（来源、难度、收藏筛选）；读文章点字查词、提示短语（figure out）、存词连同那一句和文章连结；正在学的字有淡紫底线；Gemini 翻译这段；Finished 记一篇；Home 的「今天比较容易的一篇」
+- Me 的 Gemini 钥匙：存之前先试，自动选免费的 Flash 模型
 
 ## 尚未完成的功能
 
-- 第 2 期 Read（BBC、CNN、VOA 每日新闻）
 - 第 3 期 Watch（YouTube 搜索、播放、「记一下」、复习时播原声）
 - 第 4 期 Speak（闯关、Gemini 外教、LanguageTool 纠错、跟读、错误本、表达库、金币和提示）
+- Read 的阅读理解题、每篇文章的重点词汇小结（设计文件说第一版不一定要有）
 - 第 5 期：进度页、每周小结、更多词书（美式常用词、短语动词、学术词表）、从备份恢复、重设资料、深色模式
-- Gemini 钥匙的设定（第 4 期）
 
 ## 已知问题
 
@@ -38,6 +39,13 @@
 - 两台都没网、都复习了同一个词：后上传的为准（复习进度只写 srs 一个栏位）
 - 残缺的文档（另一台删掉后这台又改了）不显示
 
+## 新闻排程的注意事项
+
+- 网站改版抓不到：那个来源记 0 篇，其他照常；要修 `src/lib/feeds.ts`（解析）或 `scripts/news.mjs`（抽正文）
+- CNN 没有 RSS，只抓首页连结；付费墙、影片页（少于 3 段）会跳过
+- log 只印数量（仓库公开）；本机用 `--dry --show` 看内容
+- 排程每次跑完会重新启用自己（公开仓库 60 天没动静会被停）
+
 ## 技术限制
 
 - YouTube 字幕文字拿不到（2026-12 测试：timedtext 和 watch 页面的字幕网址都回空的，要 PoToken）→ Watch 会用「记一下」自己记词
@@ -49,4 +57,5 @@
 ## 下一步开发任务
 
 - 收到手机试验结果：填 `EUDIC_LINK`、写进设计文件 8.6 / 8.7、删 `public/spike.html`
-- 第 2 期 Read 的计划
+- 她设好排程钥匙（Firebase Service account → `gh secret set FIREBASE_SERVICE_ACCOUNT`）后手动跑一次 `gh workflow run news.yml`
+- 第 3 期 Watch 的计划
