@@ -12,6 +12,7 @@ import { useSettings, useSettingsReady } from '../store/settings'
 import { useSubs } from '../store/subs'
 import { savePos, touchVideo } from '../store/videos'
 import { btnPrimary, chip, englishInput, field, Sheet } from '../ui'
+import AiSubs from './AiSubs'
 import { openWord } from './WordSheet'
 
 const RATES = [0.75, 1, 1.25]
@@ -57,6 +58,8 @@ export default function Player({ id, start, onBack }: { id: string; start?: numb
   const host = useRef<HTMLDivElement>(null)
   const player = useRef<YTPlayer | null>(null)
   const [info, setInfo] = useState<{ title: string; channel: string; duration: number } | null>(null)
+  const infoRef = useRef(info)
+  infoRef.current = info
   const [pos, setPos] = useState(start ?? 0)
   const [playing, setPlaying] = useState(false)
   const [rate, setRate] = useState(1)
@@ -108,7 +111,7 @@ export default function Player({ id, start, onBack }: { id: string; start?: numb
     }
   }, [id, ready]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // 每 0.25 秒读一次播到哪里；长度一开始可能是 0，读到了再补存
+  // 每 0.25 秒读一次播到哪里
   useEffect(() => {
     const t = setInterval(() => {
       const p = player.current
@@ -121,12 +124,16 @@ export default function Player({ id, start, onBack }: { id: string; start?: numb
         savePos(id, now)
         lastSaved.current = now
       }
-      setInfo((v) => {
-        if (!v || v.duration > 0 || !(p.getDuration() > 0)) return v
-        const next = { ...v, duration: p.getDuration() }
-        touchVideo({ id, ...next, pos: now })
-        return next
-      })
+      // 长度、频道名一开始可能是空的（YouTube 开始播才给），读到了再补存
+      const v = infoRef.current
+      if (v) {
+        const next = { ...v, duration: v.duration > 0 ? v.duration : p.getDuration() || 0, channel: v.channel || p.getVideoData().author || '' }
+        if (next.duration !== v.duration || next.channel !== v.channel) {
+          infoRef.current = next
+          setInfo(next)
+          touchVideo({ id, ...next, pos: now })
+        }
+      }
     }, 250)
     return () => clearInterval(t)
   }, [id])
@@ -208,7 +215,25 @@ export default function Player({ id, start, onBack }: { id: string; start?: numb
         记一下
       </button>
 
-      {/* AI 字幕（Task 8） */}
+      <AiSubs
+        videoId={id}
+        title={info?.title ?? ''}
+        duration={info?.duration ?? 0}
+        pos={pos}
+        playing={playing}
+        blind={blind}
+        subs={subs}
+        seek={(s) => {
+          p?.seekTo(s, true)
+          p?.playVideo()
+        }}
+        pause={() => p?.pauseVideo()}
+        onUnblind={() => setBlind(false)}
+        onStopped={() => {
+          setCaptionsMode(true)
+          if (p) showCaptions(p)
+        }}
+      />
 
       {note !== null && (
         <NoteSheet

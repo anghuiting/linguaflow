@@ -1,46 +1,25 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useState } from 'react'
 import { IconBack, IconCheck } from '../icons'
 import { SOURCES } from '../lib/feeds'
-import { formsOf, loadShard, normalize, shardKey } from '../lib/dict'
 import { GeminiError, translate } from '../lib/gemini'
-import { isMastered } from '../lib/srs'
-import { phraseCandidates, sentenceAt, tokenize } from '../lib/text'
-import { vocabId } from '../lib/vocab'
+import { phraseCandidates, sentenceAt } from '../lib/text'
 import { useAi } from '../store/ai'
 import { logActivity, useStudyTimer } from '../store/days'
 import { markRead, toggleSaved } from '../store/news'
-import { useVocab } from '../store/vocab'
 import type { News } from '../types'
 import { btnGhost, btnPrimary } from '../ui'
+import { Tappable, useLearning } from './Tappable'
 import { openWord } from './WordSheet'
 
 // 读一篇新闻：每个英文字都可以点来查（存的时候连同那一句和文章连结）；正在学的字下面有淡紫底线；
 // 有 Gemini 钥匙时每段可以翻译
 export default function Article({ n, onBack }: { n: News; onBack: () => void }) {
-  const vocab = useVocab()
   const ai = useAi()
   const [tr, setTr] = useState<Record<number, { busy?: boolean; text?: string; err?: string; copied?: boolean }>>({})
   const [done, setDone] = useState(!!n.readAt)
   useStudyTimer(true)
 
-  // 单词库里还没掌握的字（文章里遇到时标出来，复习的词在真的句子里再看一次），连变形一起（arrive → arrived）
-  const learningIds = useMemo(() => (vocab ?? []).filter((e) => !isMastered(e.srs)).map((e) => e.id), [vocab])
-  const [learning, setLearning] = useState<Set<string>>(new Set())
-  useEffect(() => {
-    let alive = true
-    setLearning(new Set(learningIds))
-    const words = (vocab ?? []).filter((e) => !isMastered(e.srs) && !e.text.includes(' ')).map((e) => normalize(e.text))
-    Promise.all([...new Set(words.map(shardKey))].map((k) => loadShard(k).catch(() => null))).then((shards) => {
-      if (!alive) return
-      const all = new Set(learningIds)
-      for (const w of words) for (const s of shards) if (s && s.entries[w]) for (const f of formsOf(s, w)) all.add(vocabId(f))
-      setLearning(all)
-    })
-    return () => {
-      alive = false
-    }
-  }, [learningIds]) // eslint-disable-line react-hooks/exhaustive-deps
-  const paras = useMemo(() => n.paragraphs.map((p) => tokenize(p)), [n.paragraphs])
+  const learning = useLearning()
 
   async function translateParagraph(i: number) {
     if (!ai?.key || tr[i]?.busy || tr[i]?.text) return
@@ -103,57 +82,34 @@ export default function Article({ n, onBack }: { n: News; onBack: () => void }) 
       )}
 
       <div className="space-y-5 text-[17px] leading-[1.7]">
-        {paras.map((tokens, pi) => {
-          const words = tokens.filter((t) => t.word).map((t) => t.t)
-          let offset = 0
-          let wi = 0
-          return (
-            <div key={pi}>
-              <p>
-                {tokens.map((t, ti) => {
-                  const at = offset
-                  offset += t.t.length
-                  if (!t.word) return <span key={ti}>{t.t}</span>
-                  const i = wi++
-                  const mark = learning.has(vocabId(t.t))
-                  return (
-                    <span
-                      key={ti}
-                      role="button"
-                      tabIndex={0}
-                      onClick={() => openWord(t.t, { type: 'read', url: n.url, title: n.title, sentence: sentenceAt(n.paragraphs[pi], at) }, undefined, phraseCandidates(words, i))}
-                      onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), e.currentTarget.click())}
-                      className={`cursor-pointer rounded-[4px] active:opacity-60 ${mark ? 'underline decoration-lav decoration-2 underline-offset-4' : ''}`}
-                    >
-                      {t.t}
-                    </span>
-                  )
-                })}
-              </p>
-              {ai?.key && !tr[pi]?.text && (
-                <div className="mt-1.5 flex justify-end">
-                  <button onClick={() => translateParagraph(pi)} aria-label="Translate this paragraph" className="flex h-8 items-center rounded-xl bg-lav-soft px-3 text-sm font-semibold text-lav-deep active:opacity-60">
-                    {tr[pi]?.busy ? '翻译中…' : '译'}
-                  </button>
-                </div>
-              )}
-              {tr[pi]?.text && (
-                <div className="mt-2 rounded-2xl bg-glass px-4 py-3">
-                  <p className="text-[15px] leading-relaxed text-muted">{tr[pi].text}</p>
-                  <p className="mt-1.5 text-[11px] text-muted">AI 翻译 · Gemini</p>
-                </div>
-              )}
-              {tr[pi]?.err && (
-                <div className="mt-2 flex items-center gap-2 text-sm">
-                  <p className="flex-1 text-bad">{tr[pi].err}</p>
-                  <button className="rounded-lg bg-paper px-2.5 py-1 text-xs active:opacity-60" onClick={() => copyForAi(pi)}>
-                    {tr[pi].copied ? '已复制，贴到你的 AI' : '复制这段去问 AI'}
-                  </button>
-                </div>
-              )}
-            </div>
-          )
-        })}
+        {n.paragraphs.map((para, pi) => (
+          <div key={pi}>
+            <p>
+              <Tappable text={para} learning={learning} onWord={(w, at, i, words) => openWord(w, { type: 'read', url: n.url, title: n.title, sentence: sentenceAt(para, at) }, undefined, phraseCandidates(words, i))} />
+            </p>
+            {ai?.key && !tr[pi]?.text && (
+              <div className="mt-1.5 flex justify-end">
+                <button onClick={() => translateParagraph(pi)} aria-label="Translate this paragraph" className="flex h-8 items-center rounded-xl bg-lav-soft px-3 text-sm font-semibold text-lav-deep active:opacity-60">
+                  {tr[pi]?.busy ? '翻译中…' : '译'}
+                </button>
+              </div>
+            )}
+            {tr[pi]?.text && (
+              <div className="mt-2 rounded-2xl bg-glass px-4 py-3">
+                <p className="text-[15px] leading-relaxed text-muted">{tr[pi].text}</p>
+                <p className="mt-1.5 text-[11px] text-muted">AI 翻译 · Gemini</p>
+              </div>
+            )}
+            {tr[pi]?.err && (
+              <div className="mt-2 flex items-center gap-2 text-sm">
+                <p className="flex-1 text-bad">{tr[pi].err}</p>
+                <button className="rounded-lg bg-paper px-2.5 py-1 text-xs active:opacity-60" onClick={() => copyForAi(pi)}>
+                  {tr[pi].copied ? '已复制，贴到你的 AI' : '复制这段去问 AI'}
+                </button>
+              </div>
+            )}
+          </div>
+        ))}
       </div>
 
       <div className="mt-8 flex gap-2">

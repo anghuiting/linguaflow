@@ -98,7 +98,7 @@ export default function Watch({ open: initial }: { open?: WatchOpen }) {
         ) : (
           <div className="space-y-2">
             {videos.map((v) => (
-              <Row key={v.id} thumb={thumbOf(v.id)} title={v.title} sub={`${v.channel} · 看到 ${clock(v.pos)} / ${clock(v.duration)}`} progress={v.duration ? v.pos / v.duration : 0} onClick={() => play({ id: v.id, start: resumeAt(v) })} />
+              <Row key={v.id} thumb={thumbOf(v.id)} title={v.title} sub={[v.channel, `看到 ${clock(v.pos)} / ${clock(v.duration)}`].filter(Boolean).join(' · ')} progress={v.duration ? v.pos / v.duration : 0} onClick={() => play({ id: v.id, start: resumeAt(v) })} />
             ))}
           </div>
         )}
