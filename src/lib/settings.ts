@@ -1,6 +1,6 @@
 import type { BookId, Settings } from '../types'
 
-export const DEFAULT_SETTINGS: Settings = { dailyGoal: 20, newPerDay: 10, accent: 'us', books: ['expressions', 'ielts'] }
+export const DEFAULT_SETTINGS: Settings = { dailyGoal: 20, newPerDay: 10, accent: 'us', books: ['expressions', 'ielts'], aiSubs: true }
 const GOALS = [15, 20, 30, 45] as const
 const BOOKS: BookId[] = ['ielts', 'toefl', 'expressions']
 
@@ -15,5 +15,6 @@ export function withDefaults(raw: unknown): Settings {
     newPerDay: typeof r.newPerDay === 'number' && Number.isFinite(r.newPerDay) ? Math.min(50, Math.max(0, Math.round(r.newPerDay))) : d.newPerDay,
     accent: r.accent === 'uk' || r.accent === 'us' ? r.accent : d.accent,
     books: Array.isArray(r.books) ? (r.books.filter((b) => BOOKS.includes(b)) as BookId[]) : d.books,
+    aiSubs: r.aiSubs !== false,
   }
 }

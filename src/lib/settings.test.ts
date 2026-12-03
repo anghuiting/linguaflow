@@ -4,7 +4,7 @@ import { DEFAULT_SETTINGS, withDefaults } from './settings'
 describe('withDefaults', () => {
   it('没有资料时用预设值', () => {
     expect(withDefaults(undefined)).toEqual(DEFAULT_SETTINGS)
-    expect(DEFAULT_SETTINGS).toEqual({ dailyGoal: 20, newPerDay: 10, accent: 'us', books: ['expressions', 'ielts'] })
+    expect(DEFAULT_SETTINGS).toEqual({ dailyGoal: 20, newPerDay: 10, accent: 'us', books: ['expressions', 'ielts'], aiSubs: true })
   })
   it('不在允许值里的每日目标换回预设', () => {
     expect(withDefaults({ dailyGoal: 25 }).dailyGoal).toBe(20)
@@ -31,5 +31,13 @@ describe('称呼', () => {
     expect(withDefaults({ name: ' Eleanor ' }).name).toBe('Eleanor')
     expect(withDefaults({ name: '  ' }).name).toBeUndefined()
     expect(withDefaults({ name: 3 }).name).toBeUndefined()
+  })
+})
+
+describe('AI 字幕设定', () => {
+  it('AI 字幕预设开着，只有明确写 false 才关', () => {
+    expect(withDefaults({}).aiSubs).toBe(true)
+    expect(withDefaults({ aiSubs: false }).aiSubs).toBe(false)
+    expect(withDefaults({ aiSubs: 'no' }).aiSubs).toBe(true)
   })
 })

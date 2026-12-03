@@ -13,6 +13,7 @@ describe('dateKey', () => {
 describe('studied', () => {
   it('读完一篇新闻也算有学；旧资料没有 reads 也照常', () => {
     expect(studied({ minutes: 0, reviews: 0, learned: 0, reads: 1 })).toBe(true)
+    expect(studied({ minutes: 0, reviews: 0, learned: 0, reads: 0, watch: 2 })).toBe(true)
     expect(studied({ minutes: 0, reviews: 0, learned: 0 } as DayLog)).toBe(false)
   })
   it('有复习、有学新词、或学了 1 分钟以上算有学', () => {
