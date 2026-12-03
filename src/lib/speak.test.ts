@@ -16,6 +16,22 @@ const BOSS = levelById('u1-boss')!
 const unitWords = UNITS[0].levels.flatMap((l) => l.words.map((w) => w.text))
 
 describe('buildQuiz', () => {
+  it('选择题用这个词的 traps：选项 = 答案 + 3 个容易混的', () => {
+    for (const x of buildQuiz(L1, seeded(3))) {
+      if (x.kind === 'blank') continue
+      const w = L1.words.find((y) => y.text === x.word)!
+      const want = x.kind === 'en-zh' ? [w.zh, ...w.traps!.zh] : [w.text, ...w.traps!.en]
+      expect(new Set(x.options), x.word).toEqual(new Set(want))
+    }
+  })
+  it('没有 traps 的词照旧从同单元抽 3 个', () => {
+    const bare = { ...L1, words: L1.words.map(({ traps: _, ...w }) => w) }
+    for (const x of buildQuiz(bare, seeded(4))) {
+      if (x.kind === 'blank') continue
+      expect(new Set(x.options).size).toBe(4)
+      for (const o of x.options) expect(x.kind === 'en-zh' ? UNITS[0].levels.flatMap((l) => l.words.map((w) => w.zh)) : unitWords, o).toContain(o)
+    }
+  })
   it('第 1 关：6 个新词，英→中、中→英各一半，4 个不重复的选项含答案', () => {
     const q = buildQuiz(L1, seeded(1))
     expect(q).toHaveLength(6)

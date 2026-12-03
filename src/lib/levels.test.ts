@@ -41,6 +41,24 @@ describe('新词', () => {
       expect(blankOut(w.examples[0].en, [w.text]), w.text).not.toBeNull()
     }
   })
+  it('每个新词都有 3 个容易混的中文、3 个英文：不重复、不等于答案、中文栏有中文、英文栏没有', () => {
+    for (const w of allWords) {
+      const t = w.traps!
+      expect(t, w.text).toBeTruthy()
+      expect(t.zh, w.text).toHaveLength(3)
+      expect(t.en, w.text).toHaveLength(3)
+      expect(new Set(t.zh).size, w.text).toBe(3)
+      expect(new Set(t.en.map((x) => x.toLowerCase())).size, w.text).toBe(3)
+      for (const x of t.zh) {
+        expect(x, w.text).toMatch(CJK)
+        expect(x, w.text).not.toBe(w.zh)
+      }
+      for (const x of t.en) {
+        expect(x, w.text).not.toMatch(CJK)
+        expect(x.toLowerCase(), w.text).not.toBe(w.text.toLowerCase())
+      }
+    }
+  })
 })
 
 describe('对话题目', () => {

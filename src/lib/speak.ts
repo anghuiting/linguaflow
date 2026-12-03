@@ -31,10 +31,11 @@ const earlierWords = (level: Level) =>
 // 这一关的小考可能出现的词（接着做时用来认出旧版的进度）
 const quizWords = (level: Level) => (level.boss ? unitWords(level.unit) : [...level.words, ...earlierWords(level)]).map((w) => w.text)
 
-// 选择题：答案 + 同单元其他词随机 3 个
+// 选择题：答案 + 3 个容易混的（traps）；没写 traps 的词从同单元其他词随机抽 3 个
 function choice(w: LevelWord, kind: 'en-zh' | 'zh-en', level: Level, rand: () => number): QuizItem {
   const value = (x: LevelWord) => (kind === 'en-zh' ? x.zh : x.text)
-  const others = [...new Set(unitWords(level.unit).filter((x) => x.text !== w.text).map(value))].filter((v) => v !== value(w))
+  const traps = w.traps?.[kind === 'en-zh' ? 'zh' : 'en'] ?? []
+  const others = traps.length >= 3 ? traps : [...new Set(unitWords(level.unit).filter((x) => x.text !== w.text).map(value))].filter((v) => v !== value(w))
   return { kind, word: w.text, zh: w.zh, options: shuffle([value(w), ...shuffle(others, rand).slice(0, 3)], rand) }
 }
 

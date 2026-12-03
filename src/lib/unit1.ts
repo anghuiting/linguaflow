@@ -13,6 +13,7 @@ export const UNIT1: Level[] = [
       {
         text: 'boarding pass',
         zh: '登机牌',
+        traps: { zh: ['登机口', '护照', '通行证'], en: ['boarding gate', 'passport', 'board game'] },
         examples: [
           { en: 'Please have your boarding pass and ID ready.', zh: '请准备好你的登机牌和证件。' },
           { en: 'You can show the boarding pass on your phone.', zh: '你可以出示手机上的登机牌。' },
@@ -21,6 +22,7 @@ export const UNIT1: Level[] = [
       {
         text: 'aisle seat',
         zh: '靠过道的座位',
+        traps: { zh: ['靠窗的座位', '中间的座位', '紧急出口旁的座位'], en: ['window seat', 'middle seat', 'isle seat'] },
         examples: [
           { en: 'I always ask for an aisle seat on long flights.', zh: '坐长途飞机时我总是要靠过道的座位。' },
           { en: 'Is there an aisle seat near the front?', zh: '前面有靠过道的座位吗？' },
@@ -29,6 +31,7 @@ export const UNIT1: Level[] = [
       {
         text: 'carry-on',
         zh: '随身行李',
+        traps: { zh: ['托运行李', '行李推车', '行李超重费'], en: ['checked bag', 'carry out', 'luggage cart'] },
         examples: [
           { en: 'You can bring one carry-on and one small bag.', zh: '你可以带一件随身行李和一个小包。' },
           { en: 'My laptop is in my carry-on.', zh: '我的笔记本电脑在随身行李里。' },
@@ -37,6 +40,7 @@ export const UNIT1: Level[] = [
       {
         text: 'layover',
         zh: '中途转机停留',
+        traps: { zh: ['在饭店过夜', '躺下休息', '班机延误'], en: ['leftover', 'layout', 'lay off'] },
         examples: [
           { en: 'We have a two-hour layover in Chicago.', zh: '我们在芝加哥转机，要停留两个小时。' },
           { en: 'I slept at the airport during my long layover.', zh: '转机等很久的时候，我在机场睡觉。' },
@@ -45,6 +49,7 @@ export const UNIT1: Level[] = [
       {
         text: 'delayed',
         zh: '延误的',
+        traps: { zh: ['取消的', '提前的', '已经起飞的'], en: ['canceled', 'delivered', 'relayed'] },
         examples: [
           { en: 'Our flight was delayed because of the snow.', zh: '我们的班机因为下雪延误了。' },
           { en: 'The train is delayed by twenty minutes.', zh: '火车晚了二十分钟。' },
@@ -53,6 +58,7 @@ export const UNIT1: Level[] = [
       {
         text: 'baggage claim',
         zh: '行李提取处',
+        traps: { zh: ['行李寄存处', '托运行李的柜台', '行李索赔单'], en: ['check-in counter', 'luggage storage', 'lost and found'] },
         examples: [
           { en: "Let's meet at baggage claim after we land.", zh: '我们降落后在行李提取处见。' },
           { en: 'Baggage claim is on the first floor.', zh: '行李提取处在一楼。' },
@@ -107,6 +113,7 @@ export const UNIT1: Level[] = [
       {
         text: 'front desk',
         zh: '前台',
+        traps: { zh: ['大门口', '书桌', '大厅'], en: ['front door', 'lobby', 'desk lamp'] },
         examples: [
           { en: 'If you need anything, just call the front desk.', zh: '需要什么的话，打电话给前台就好。' },
           { en: 'I left my key at the front desk.', zh: '我把钥匙放在前台了。' },
@@ -115,6 +122,7 @@ export const UNIT1: Level[] = [
       {
         text: 'reservation',
         zh: '预订',
+        traps: { zh: ['取消订房', '押金', '确认信'], en: ['preservation', 'confirmation', 'registration'] },
         examples: [
           { en: 'I have a reservation under the name Chen.', zh: '我用陈这个名字预订了。' },
           { en: 'Do I need to make a reservation for dinner?', zh: '晚餐需要先预订吗？' },
@@ -123,6 +131,7 @@ export const UNIT1: Level[] = [
       {
         text: 'check out',
         zh: '退房',
+        traps: { zh: ['入住', '延长住宿', '换房间'], en: ['check in', 'check up', 'stay over'] },
         examples: [
           { en: 'What time do we need to check out?', zh: '我们几点要退房？' },
           { en: 'You can leave your bags here after you check out.', zh: '退房以后可以把行李放在这里。' },
@@ -131,6 +140,7 @@ export const UNIT1: Level[] = [
       {
         text: 'complimentary',
         zh: '免费赠送的',
+        traps: { zh: ['互补的', '要另外付钱的', '完整的'], en: ['complementary', 'compulsory', 'complicated'] },
         examples: [
           { en: 'Breakfast is complimentary for all guests.', zh: '所有住客都有免费早餐。' },
           { en: 'There are complimentary snacks in the lobby.', zh: '大厅有免费的点心。' },
@@ -139,6 +149,7 @@ export const UNIT1: Level[] = [
       {
         text: 'wake-up call',
         zh: '叫醒服务',
+        traps: { zh: ['闹钟', '早餐券', '客房服务'], en: ['alarm clock', 'room service', 'bedtime'] },
         examples: [
           { en: 'Can I get a wake-up call at six tomorrow?', zh: '明天六点可以叫醒我吗？' },
           { en: "The wake-up call didn't come, so I almost missed my flight.", zh: '叫醒电话没有来，我差点错过班机。' },
@@ -147,6 +158,7 @@ export const UNIT1: Level[] = [
       {
         text: 'air conditioning',
         zh: '空调',
+        traps: { zh: ['暖气', '空气净化器', '电风扇'], en: ['heater', 'air freshener', 'electric fan'] },
         examples: [
           { en: "The air conditioning in my room isn't working.", zh: '我房间的空调坏了。' },
           { en: 'Could you turn down the air conditioning? It is really cold.', zh: '可以把空调调小一点吗？真的很冷。' },
@@ -155,6 +167,7 @@ export const UNIT1: Level[] = [
       {
         text: 'out of order',
         zh: '坏了、故障',
+        traps: { zh: ['缺货', '暂停营业', '没电了'], en: ['out of stock', 'out of the way', 'in order'] },
         examples: [
           { en: 'The elevator is out of order, so we took the stairs.', zh: '电梯坏了，所以我们走楼梯。' },
           { en: 'Sorry, this machine is out of order.', zh: '抱歉，这台机器故障了。' },
@@ -208,6 +221,7 @@ export const UNIT1: Level[] = [
       {
         text: 'appetizer',
         zh: '开胃菜',
+        traps: { zh: ['甜点', '主菜', '胃口'], en: ['dessert', 'main course', 'appetite'] },
         examples: [
           { en: "Let's share an appetizer first.", zh: '我们先分一份开胃菜吧。' },
           { en: 'The fried calamari is a popular appetizer here.', zh: '炸鱿鱼是这里很受欢迎的开胃菜。' },
@@ -216,6 +230,7 @@ export const UNIT1: Level[] = [
       {
         text: 'side dish',
         zh: '配菜',
+        traps: { zh: ['主菜', '旁边那桌的菜', '酱料'], en: ['main dish', 'sauce', 'side door'] },
         examples: [
           { en: 'The steak comes with one side dish.', zh: '牛排附一份配菜。' },
           { en: 'Can I get fries as my side?', zh: '我的配菜可以换成薯条吗？' },
@@ -224,6 +239,7 @@ export const UNIT1: Level[] = [
       {
         text: 'allergic',
         zh: '过敏的',
+        traps: { zh: ['过期的', '精力充沛的', '饿了的'], en: ['energetic', 'expired', 'alert'] },
         examples: [
           { en: "I'm allergic to peanuts.", zh: '我对花生过敏。' },
           { en: 'Is anyone at the table allergic to shellfish?', zh: '这桌有人对贝类过敏吗？' },
@@ -232,6 +248,7 @@ export const UNIT1: Level[] = [
       {
         text: 'server',
         zh: '服务员',
+        traps: { zh: ['厨师', '收银员', '经理'], en: ['chef', 'cashier', 'service'] },
         examples: [
           { en: 'Our server was really friendly.', zh: '我们的服务员很亲切。' },
           { en: 'Let me ask the server for some water.', zh: '我跟服务员要点水。' },
@@ -240,6 +257,7 @@ export const UNIT1: Level[] = [
       {
         text: 'check',
         zh: '（餐厅的）账单',
+        traps: { zh: ['收据', '菜单', '零钱'], en: ['receipt', 'menu', 'change'] },
         examples: [
           { en: 'Could we get the check, please?', zh: '可以给我们账单吗？' },
           { en: 'Dinner is on me. I will pay the check.', zh: '晚餐我请，账单我来付。' },
@@ -248,6 +266,7 @@ export const UNIT1: Level[] = [
       {
         text: 'tip',
         zh: '小费',
+        traps: { zh: ['税金', '服务费', '找的零钱'], en: ['tax', 'service charge', 'change'] },
         examples: [
           { en: 'We left a twenty percent tip.', zh: '我们留了两成的小费。' },
           { en: 'Is the tip included in the bill?', zh: '小费已经算在账单里了吗？' },
@@ -256,6 +275,7 @@ export const UNIT1: Level[] = [
       {
         text: 'to go',
         zh: '打包带走',
+        traps: { zh: ['在这里吃', '外送到家', '去洗手间'], en: ['for here', 'delivery', 'go out'] },
         examples: [
           { en: 'Can I get this to go?', zh: '这个可以打包带走吗？' },
           { en: 'One large coffee to go, please.', zh: '一杯大杯咖啡，外带。' },
@@ -264,6 +284,7 @@ export const UNIT1: Level[] = [
       {
         text: 'refill',
         zh: '续杯',
+        traps: { zh: ['退款', '加冰块', '换一杯别的'], en: ['refund', 'refuel', 'extra ice'] },
         examples: [
           { en: 'Can I get a refill on my coffee?', zh: '我的咖啡可以续杯吗？' },
           { en: 'Refills on soda are free here.', zh: '这里汽水可以免费续杯。' },
@@ -314,6 +335,7 @@ export const UNIT1: Level[] = [
       {
         text: 'directions',
         zh: '路线指引',
+        traps: { zh: ['方向盘', '目的地', '地图'], en: ['destination', 'map', 'directors'] },
         examples: [
           { en: 'Can you give me directions to the museum?', zh: '可以告诉我去博物馆怎么走吗？' },
           { en: 'I asked a police officer for directions.', zh: '我向警察问路。' },
@@ -322,6 +344,7 @@ export const UNIT1: Level[] = [
       {
         text: 'intersection',
         zh: '十字路口',
+        traps: { zh: ['红绿灯', '人行横道', '高速公路出口'], en: ['traffic light', 'interaction', 'introduction'] },
         examples: [
           { en: 'Turn left at the next intersection.', zh: '在下一个十字路口左转。' },
           { en: 'The cafe is right at the intersection of Main and Fifth.', zh: '咖啡店就在 Main 街和第五街的路口。' },
@@ -330,6 +353,7 @@ export const UNIT1: Level[] = [
       {
         text: 'block',
         zh: '街区',
+        traps: { zh: ['街角', '小巷', '停车场'], en: ['building', 'corner', 'alley'] },
         examples: [
           { en: "It's just one block from here.", zh: '从这里过去只隔一个街区。' },
           { en: 'Walk two blocks and you will see the station.', zh: '走两个街区就会看到车站。' },
@@ -338,6 +362,7 @@ export const UNIT1: Level[] = [
       {
         text: 'crosswalk',
         zh: '人行横道',
+        traps: { zh: ['人行道', '天桥', '十字路口'], en: ['sidewalk', 'overpass', 'crossword'] },
         examples: [
           { en: 'Always cross the street at the crosswalk.', zh: '过马路一定要走人行横道。' },
           { en: 'The car stopped to let us use the crosswalk.', zh: '车子停下来让我们过人行横道。' },
@@ -346,6 +371,7 @@ export const UNIT1: Level[] = [
       {
         text: 'downtown',
         zh: '市中心',
+        traps: { zh: ['郊区', '楼下', '小镇'], en: ['suburb', 'downstairs', 'town hall'] },
         examples: [
           { en: 'Is this bus going downtown?', zh: '这班公交车有到市中心吗？' },
           { en: 'Our hotel is in the middle of downtown.', zh: '我们的酒店在市中心正中间。' },
@@ -354,6 +380,7 @@ export const UNIT1: Level[] = [
       {
         text: 'pick up',
         zh: '开车接人',
+        traps: { zh: ['挑选', '开车送人', '搭便车'], en: ['drop off', 'pick out', 'hitchhike'] },
         examples: [
           { en: 'The shuttle will pick up guests in front of the hotel at eight.', zh: '接驳车八点会在酒店门口接客人。' },
           { en: 'Can you pick me up at the airport?', zh: '你可以来机场接我吗？' },
@@ -362,6 +389,7 @@ export const UNIT1: Level[] = [
       {
         text: 'subway',
         zh: '地铁',
+        traps: { zh: ['公交车', '高铁', '出租车'], en: ['bus', 'railway', 'subtitle'] },
         examples: [
           { en: 'The subway is the fastest way to get around New York.', zh: '在纽约，坐地铁是最快的。' },
           { en: 'We took the subway to the park.', zh: '我们坐地铁去公园。' },
@@ -370,6 +398,7 @@ export const UNIT1: Level[] = [
       {
         text: 'transfer',
         zh: '换乘',
+        traps: { zh: ['翻译', '下车', '买票'], en: ['translate', 'get off', 'transport'] },
         examples: [
           { en: 'You need to transfer to the red line at Union Station.', zh: '你要在联合车站换乘红线。' },
           { en: 'Is the transfer free?', zh: '换乘是免费的吗？' },
@@ -378,6 +407,7 @@ export const UNIT1: Level[] = [
       {
         text: 'fare',
         zh: '车费',
+        traps: { zh: ['公平的', '告别', '车票'], en: ['fair', 'far', 'ticket'] },
         examples: [
           { en: 'The subway fare is about three dollars.', zh: '地铁车费大约三美元。' },
           { en: 'How much is the taxi fare to the airport?', zh: '坐出租车去机场要多少钱？' },

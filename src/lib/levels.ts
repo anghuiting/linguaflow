@@ -3,7 +3,8 @@ import { UNIT1 } from './unit1'
 // 口语闯关的内容：全部自己写（美式英文、A2～B1），写在程序代码里，没网也能打。格式规则见 levels.test.ts
 // pattern：这题要练的句型（past 过去式、if 假设、any 不限）
 export type Pattern = 'past' | 'if' | 'any'
-export type LevelWord = { text: string; zh: string; examples: { en: string; zh: string }[] }
+// traps：选择题的错误选项，我们写的、容易混的（像但不能也算对：不放同义词，也不放这个词本来就有的其他意思）
+export type LevelWord = { text: string; zh: string; examples: { en: string; zh: string }[]; traps?: { zh: string[]; en: string[] } }
 export type Question = { en: string; zh: string; pattern: Pattern; answers: string[] }
 // n：单元里第几关（Boss 是最后一个）；scene：预习页顶上的一行中文情境
 export type Level = { id: string; unit: number; n: number; boss?: true; title: string; zh: string; scene: string; words: LevelWord[]; questions: Question[] }
