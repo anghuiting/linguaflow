@@ -49,7 +49,8 @@ describe('有 AI', () => {
     t = talkStep(t, { type: 'submit', text: 'i am going to the airport' })
     expect(t.step).toBe('done')
     expect(t.final).toBe(fixed)
-    expect(t.found.map((f) => f.original)).toEqual(['I go to airport.', 'I going to airport.', 'I goes to the airport.'])
+    // 同一个错改了三次都还在：错误本只记一次（第一次抓到的那句）
+    expect(t.found.map((f) => f.original)).toEqual(['I go to airport.'])
     expect(t.found[0].corrected).toBe(fixed)
     expect(firstTry(t)).toBe(false)
   })
@@ -75,6 +76,42 @@ describe('有 AI', () => {
   })
 })
 
+describe('改的时候', () => {
+  it('改写时只打几个字（went）→ 还在改的画面、错误和正确的句子都还在', () => {
+    const t = run(startTalk('ai'), { type: 'submit', text: 'I go home yesterday.' }, { type: 'verdict', v: bad('I went home yesterday.') }, { type: 'submit', text: 'went' })
+    expect(t.step).toBe('fix')
+    expect(t.errors).toEqual([tense])
+    expect(t.how).toBe('用完整的英文句子回答（至少 3 个英文字）')
+  })
+  it('改写时 AI 说没答到这一题 → 还在改的画面', () => {
+    const t = run(startTalk('ai'), { type: 'submit', text: 'I go home yesterday.' }, { type: 'verdict', v: bad('I went home yesterday.') }, { type: 'submit', text: 'I like pizza a lot.' }, { type: 'verdict', v: { answered: false, how: '说说昨天的事', errors: [], corrected: 'x' } })
+    expect(t.step).toBe('fix')
+    expect(t.how).toBe('说说昨天的事')
+  })
+  it('同一个错改了还在：错误本只记一次', () => {
+    const t = run(startTalk('ai'), { type: 'submit', text: 'I go home yesterday.' }, { type: 'verdict', v: bad('I went home yesterday.') }, { type: 'submit', text: 'I go home last night.' }, { type: 'verdict', v: bad('I went home last night.') })
+    expect(t.found).toHaveLength(1)
+    expect(t.misses).toBe(2)
+  })
+  it('改过以后按「我觉得没错」：最后那次说的错移去有疑问，已经改好的留在错误本', () => {
+    const prep: Fix = { wrong: 'in', right: 'at', why: 'x', cat: 'preposition' }
+    const t = run(startTalk('ai'), { type: 'submit', text: 'I go home in night.' }, { type: 'verdict', v: bad('I went home at night.', [tense, prep]) }, { type: 'submit', text: 'I went home in night.' }, { type: 'verdict', v: bad('I went home at night.', [prep]) }, { type: 'doubt' })
+    expect(t.found.map((f) => f.wrong)).toEqual(['go'])
+    expect(t.disputed!.map((f) => f.wrong)).toEqual(['in'])
+  })
+  it('上一次的「更地道」不会留到答对的时候', () => {
+    const t = run(startTalk('ai'), { type: 'submit', text: 'I go home yesterday.' }, { type: 'verdict', v: { ...bad('I went home yesterday.'), natural: 'I headed home yesterday.' } }, { type: 'submit', text: 'I went home yesterday.' }, { type: 'verdict', v: ok('I went home yesterday.') })
+    expect(t.step).toBe('done')
+    expect(t.natural).toBeUndefined()
+  })
+  it('AI 连两次说没答到这一题 → 给参考答案照着打，不会一直卡着', () => {
+    const off: Verdict = { answered: false, how: '试着用过去式', errors: [], corrected: 'x' }
+    const t = run(startTalk('ai'), { type: 'submit', text: 'I like pizza a lot.' }, { type: 'verdict', v: off }, { type: 'submit', text: 'I like pasta a lot.' }, { type: 'verdict', v: off })
+    expect(t.step).toBe('pick')
+    expect(t.note).toBe('还是没答到这一题要的，挑一句参考答案照着打')
+  })
+})
+
 describe('没有 AI', () => {
   it('LanguageTool 没抓到错 → 挑参考答案照着打', () => {
     let t = run(startTalk('plain'), { type: 'submit', text: 'I usually take the subway.' }, { type: 'lt', fixes: [] })
@@ -95,6 +132,17 @@ describe('没有 AI', () => {
     expect(t.step).toBe('pick')
     expect(t.note).toBe('语法检查还是有意见，照参考答案打一句')
     expect(firstTry(t)).toBe(false)
+  })
+  it('改过以后 LanguageTool 不再报错：那句记成正确的句子', () => {
+    const lt: Fix = { wrong: 'go', right: 'goes', why: 'msg', cat: 'other' }
+    const t = run(startTalk('plain'), { type: 'submit', text: 'He go to work.' }, { type: 'lt', fixes: [lt] }, { type: 'submit', text: 'He goes to work.' }, { type: 'lt', fixes: [] })
+    expect(t.step).toBe('pick')
+    expect(t.corrected).toBe('He goes to work.')
+  })
+  it('LanguageTool 连两次太忙 → 先照参考答案练', () => {
+    const t = run(startTalk('plain'), { type: 'submit', text: 'I usually take the subway.' }, { type: 'lt-busy' }, { type: 'submit', text: 'I usually take the subway.' }, { type: 'lt-busy' })
+    expect(t.step).toBe('pick')
+    expect(t.note).toBe('语法检查太忙了，先照参考答案练')
   })
   it('LanguageTool 太忙 → 回去、等一下再按', () => {
     const t = run(startTalk('plain'), { type: 'submit', text: 'I usually take the subway.' }, { type: 'lt-busy' })

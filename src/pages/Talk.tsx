@@ -19,7 +19,7 @@ export default function Talk({ level, q, mode, note, onNext }: { level: Level; q
   const [t, setT] = useState(() => startTalk(mode))
   const [input, setInput] = useState('')
   const [zh, setZh] = useState(false)
-  const [copied, setCopied] = useState(false)
+  const [copied, setCopied] = useState<'ok' | 'fail' | null>(null)
   const dispatch = (e: TalkEvent) => setT((x) => talkStep(x, e))
 
   useEffect(() => speak(question.en, accent), []) // eslint-disable-line react-hooks/exhaustive-deps
@@ -38,7 +38,14 @@ export default function Talk({ level, q, mode, note, onNext }: { level: Level; q
     } else
       ltCheck(t.text)
         .then((fixes) => done({ type: 'lt', fixes }))
-        .catch((e) => done(e instanceof LtError && e.kind === 'busy' ? { type: 'lt-busy' } : { type: 'lt-down' }))
+        .catch((e) => {
+          if (!alive) return
+          // 太忙：把她刚刚那句放回输入框，等一下再按就好
+          if (e instanceof LtError && e.kind === 'busy') {
+            setInput(t.text)
+            dispatch({ type: 'lt-busy' })
+          } else dispatch({ type: 'lt-down' })
+        })
     return () => {
       alive = false
     }
@@ -53,8 +60,12 @@ export default function Talk({ level, q, mode, note, onNext }: { level: Level; q
   }
 
   async function askAi() {
-    await navigator.clipboard.writeText(askAiText(question, t.first ?? t.text)).catch(() => {})
-    setCopied(true)
+    try {
+      await navigator.clipboard.writeText(askAiText(question, t.first ?? t.text))
+      setCopied('ok')
+    } catch {
+      setCopied('fail')
+    }
   }
 
   const downNote = t.downNote ?? note
@@ -109,6 +120,7 @@ export default function Talk({ level, q, mode, note, onNext }: { level: Level; q
 
       {t.step === 'pick' && (
         <div className={glass + ' space-y-2 p-4'}>
+          {t.mode === 'plain' && t.misses === 0 && !t.redone && !t.note && <p className="text-xs text-muted">语法检查没抓到错，这题算第一次就答对（它不是 AI，抓不到所有的错，所以再照参考答案练一句）</p>}
           <p className="text-sm text-muted">挑一句照着打一遍</p>
           {question.answers.map((a) => (
             <div key={a} className="flex items-center gap-2">
@@ -149,7 +161,7 @@ export default function Talk({ level, q, mode, note, onNext }: { level: Level; q
 
       {t.mode === 'plain' && (t.step === 'fix' || t.step === 'pick') && (
         <button className="w-full rounded-2xl px-4 py-2 text-sm text-lav-deep active:opacity-60" onClick={askAi}>
-          {copied ? '已复制，贴到你的 AI' : '拿去问 AI'}
+          {copied === 'ok' ? '已复制，贴到你的 AI' : copied === 'fail' ? '复制不了，再按一次' : '拿去问 AI'}
         </button>
       )}
 
@@ -203,7 +215,19 @@ function Errors({ errors }: { errors: Fix[] }) {
       {errors.map((e, i) => (
         <div key={i}>
           <p className="text-sm">
-            <span className="rounded bg-pink-soft px-1">{e.wrong}</span> → <span className="font-semibold text-lav-deep">{e.right}</span>
+            {!e.right ? (
+              <>
+                删掉 <span className="rounded bg-pink-soft px-1">{e.wrong}</span>
+              </>
+            ) : !e.wrong ? (
+              <>
+                加上 <span className="font-semibold text-lav-deep">{e.right}</span>
+              </>
+            ) : (
+              <>
+                <span className="rounded bg-pink-soft px-1">{e.wrong}</span> → <span className="font-semibold text-lav-deep">{e.right}</span>
+              </>
+            )}
             <span className="ml-2 rounded-full bg-paper px-2 py-0.5 text-[11px] text-muted">{CATEGORY_ZH[e.cat]}</span>
           </p>
           {e.why && <p className="mt-0.5 text-xs text-muted">{e.why}</p>}

@@ -34,15 +34,15 @@ export default function Level({ level, onBack, onNext, onWords }: { level: Level
   const [done, setDone] = useState<Done | null>(null)
   // 每答一题小考 +1：同一个词再考时，题目重新开始
   const [turn, setTurn] = useState(0)
-  // 小考全对时单词库还没读到：读到了再加新词
-  const wordsPending = useRef(false)
+  // 到了对话阶段（小考全对了，或接着上次的对话）就把新词加进单词库：单词库还没读到就等它读到。
+  // 已经有的词只会加来源（同一个来源不会重复），所以接着做时再加一次也没关系
+  const wordsAdded = useRef(false)
   const finished = useRef(false)
   useEffect(() => {
-    if (vocab && wordsPending.current) {
-      wordsPending.current = false
-      addLevelWords(level).catch(() => {})
-    }
-  }, [vocab, level])
+    if (s.stage !== 'talk' || !vocab || wordsAdded.current || !level.words.length) return
+    wordsAdded.current = true
+    addLevelWords(level).catch(() => (wordsAdded.current = false))
+  }, [s.stage, vocab, level])
 
   const update = (next: Resume) => {
     setS(next)
@@ -50,6 +50,7 @@ export default function Level({ level, onBack, onNext, onWords }: { level: Level
   }
   const restart = () => {
     finished.current = false
+    wordsAdded.current = false
     setDone(null)
     setS(fresh(level))
     scrollTo(0, 0)
@@ -60,16 +61,14 @@ export default function Level({ level, onBack, onNext, onWords }: { level: Level
     const queue = nextQueue(s.queue, right)
     setTurn(turn + 1)
     if (queue.length) return update({ ...s, queue, missed })
-    // 全对了：新词进单词库，开始对话（有 Gemini 钥匙就由 AI 检查）
-    if (level.words.length) {
-      if (vocab) addLevelWords(level).catch(() => {})
-      else wordsPending.current = true
-    }
+    // 全对了：开始对话（有 Gemini 钥匙就由 AI 检查）；新词由上面的 effect 加进单词库
     update({ ...s, queue, missed, stage: 'talk', mode: ai?.key ? 'ai' : 'plain' })
     scrollTo(0, 0)
   }
 
   function talkNext(r: QResult, mode: Mode, note?: string) {
+    // 最后一题按了两下：不要存两次
+    if (finished.current) return
     saveTurn(level, r)
     const results = [...s.results, r]
     const q = s.q + 1
@@ -79,7 +78,6 @@ export default function Level({ level, onBack, onNext, onWords }: { level: Level
       return
     }
     // 最后一题：算星星、记进度（只做一次）
-    if (finished.current) return
     finished.current = true
     const first = s.total - s.missed.length + results.filter((x) => x.firstTry).length
     const stars = starsFor(first, s.total + level.questions.length)
@@ -336,7 +334,7 @@ function Result({ level, done, accent, onNext, onRetry, onWords }: { level: Leve
             {fixed.map((r) => (
               <div key={r.q} className={glass + ' space-y-1 px-4 py-3 text-sm'}>
                 {r.found.length > 0 && <p className="text-muted line-through decoration-pink">{r.first}</p>}
-                <p className="font-semibold">{r.found.length ? (r.corrected ?? r.final) : r.final}</p>
+                <p className="font-semibold">{r.final}</p>
                 {r.natural && <p className="text-lav-deep">More natural: {r.natural}</p>}
               </div>
             ))}

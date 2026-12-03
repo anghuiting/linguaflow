@@ -27,7 +27,8 @@ export function saveTurn(level: Level, r: QResult) {
   const at = Date.now()
   const base = { level: level.id, q: r.q, question: level.questions[r.q].en, at }
   add('answers', { ...base, first: r.first, final: r.final, natural: r.natural, ai: r.ai })
-  for (const f of r.found) add('mistakes', { ...base, original: f.original, corrected: f.corrected ?? r.final, natural: r.natural, wrong: f.wrong, right: f.right, why: f.why, cat: f.cat, ai: r.ai })
+  // corrected：AI 当时给的正确句子；没 AI 时是她改到语法检查不再报错的那句（照参考答案打的那句不算她改的，不放）
+  for (const f of r.found) add('mistakes', { ...base, original: f.original, corrected: f.corrected ?? r.corrected, natural: r.natural, wrong: f.wrong, right: f.right, why: f.why, cat: f.cat, ai: r.ai })
   if (r.doubt) add('doubts', { ...base, answer: r.final, errors: r.disputed ?? [] })
 }
 

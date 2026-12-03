@@ -13,6 +13,18 @@ describe('sameSentence', () => {
     expect(sameSentence('I cannot go', "I can't go")).toBe(true)
     expect(sameSentence("We won't", 'we will not')).toBe(true)
   })
+  it("it's not / it is not、you're not、I'd = I would 或 I had、let's", () => {
+    expect(sameSentence('It is not far', "It's not far")).toBe(true)
+    expect(sameSentence("You are not late", "You're not late")).toBe(true)
+    expect(sameSentence("that isn't what I ordered", "that's not what I ordered")).toBe(true)
+    expect(sameSentence('I would go', "I'd go")).toBe(true)
+    expect(sameSentence("I'd put a name tag on it", 'I had put a name tag on it')).toBe(true)
+    expect(sameSentence("Let's go", 'let us go')).toBe(true)
+  })
+  it('would 和 had 不一样、is 和 has 不一样（她最弱的时态）', () => {
+    expect(sameSentence('I would put a name tag on it', 'I had put a name tag on it')).toBe(false)
+    expect(sameSentence('He is gone', 'He has gone')).toBe(false)
+  })
   it('文法不一样就不算', () => {
     expect(sameSentence('He go there', 'He goes there')).toBe(false)
     expect(sameSentence('I went', 'I have went')).toBe(false)
@@ -55,8 +67,8 @@ describe('parseVerdict', () => {
   it('完整的原样回来', () => {
     expect(parseVerdict(JSON.stringify(full), 'I eat pizza.')).toEqual(full)
   })
-  it('类别不认得 → other；right 空的那笔丢掉', () => {
-    const v = parseVerdict(JSON.stringify({ ...full, errors: [{ wrong: 'a', right: 'b', why: 'x', cat: 'grammar' }, { wrong: 'c', right: '', why: 'y', cat: 'word' }] }), 'x')!
+  it('类别不认得 → other；wrong、right 都空的那笔丢掉', () => {
+    const v = parseVerdict(JSON.stringify({ ...full, errors: [{ wrong: 'a', right: 'b', why: 'x', cat: 'grammar' }, { wrong: '', right: '', why: 'y', cat: 'word' }] }), 'x')!
     expect(v.errors).toEqual([{ wrong: 'a', right: 'b', why: 'x', cat: 'other' }])
   })
   it('natural 跟正确的句子一样（只差大小写、句点）→ 不放', () => {
@@ -68,6 +80,18 @@ describe('parseVerdict', () => {
     expect(v.corrected).toBe('I eat pizza.')
     expect(v.answered).toBe(true)
     expect(v.how).toBe('')
+  })
+  it('AI 说要删掉的字（right 空的）不能丢掉，不然错的句子会被放过', () => {
+    const v = parseVerdict(JSON.stringify({ answered: true, how: '', errors: [{ wrong: 'to', right: '', why: 'home 前面不用 to', cat: 'preposition' }], corrected: 'I went home.', natural: '' }), 'I went to home.')!
+    expect(v.errors).toEqual([{ wrong: 'to', right: '', why: 'home 前面不用 to', cat: 'preposition' }])
+  })
+  it('错误全部被丢掉、但正确的句子跟她的不一样 → 留一个整句的错', () => {
+    const v = parseVerdict(JSON.stringify({ answered: true, how: '', errors: [{ wrong: '', right: '', why: '', cat: 'word' }], corrected: 'I went home.' }), 'I go home.')!
+    expect(v.errors).toEqual([{ wrong: 'I go home.', right: 'I went home.', why: '', cat: 'other' }])
+  })
+  it('有错、可是 corrected 跟她的一样 → 自己把错改进去', () => {
+    const v = parseVerdict(JSON.stringify({ answered: true, how: '', errors: [{ wrong: 'go', right: 'went', why: 'x', cat: 'tense' }, { wrong: 'to ', right: '', why: 'y', cat: 'preposition' }], corrected: '' }), 'Yesterday I go to home.')!
+    expect(v.corrected).toBe('Yesterday I went home.')
   })
   it('看不懂 → null', () => {
     expect(parseVerdict('oops', 'x')).toBeNull()
@@ -99,6 +123,25 @@ describe('aiCheck', () => {
   })
 })
 
+describe('aiCheck 等太久', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.useRealTimers()
+  })
+  it('25 秒没回就当 AI 出错（不让她看 2 分钟的 Checking…）', async () => {
+    vi.useFakeTimers()
+    vi.stubGlobal('fetch', (url: string, init?: RequestInit) => {
+      if (url.includes('/models?')) return Promise.resolve(Response.json({ models: [{ name: 'models/gemini-3.8-flash', supportedGenerationMethods: ['generateContent'] }] }))
+      return new Promise((_, reject) => init?.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError'))))
+    })
+    const p = aiCheck('test-key-slow', past, 'I ate pizza.').catch((x) => x)
+    await vi.advanceTimersByTimeAsync(25_000)
+    const e = await p
+    expect(e).toBeInstanceOf(GeminiError)
+    expect(e.status).toBe(504)
+  })
+})
+
 describe('aiDownNote', () => {
   it('说为什么，然后说剩下的题怎么做', () => {
     expect(aiDownNote(new GeminiError('今天的免费额度用完了，明天再试', 429))).toBe('AI 检查暂时不能用（今天的免费额度用完了），这一关剩下的题改用语法检查和参考答案')
@@ -122,6 +165,17 @@ describe('ltFixes', () => {
       m(19, 2, 'goes', 'HE_VERB_AGR', 'GRAMMAR', 'The pronoun ‘he’ is usually used with a third-person verb.'),
     ]
     expect(ltFixes(text, matches)).toEqual([{ wrong: 'go', right: 'goes', why: 'The pronoun ‘he’ is usually used with a third-person verb.', cat: 'other' }])
+  })
+  it("只差大小写、撇号的不算（chicago → Chicago、ive → I've、lets → let's）；大写开头的拼字错当成人名地名", () => {
+    const t = 'i flew to chicago and ive been there lets go Xiaohui'
+    expect(
+      ltFixes(t, [
+        m(10, 7, 'Chicago', 'MORFOLOGIK_RULE_EN_US', 'TYPOS'),
+        m(22, 3, "I've", 'MORFOLOGIK_RULE_EN_US', 'TYPOS'),
+        m(37, 4, "let's", 'LETS_LET', 'TYPOS'),
+        m(45, 7, 'Xiaomi', 'MORFOLOGIK_RULE_EN_US', 'TYPOS'),
+      ]),
+    ).toEqual([])
   })
   it('拼字错 → 用词；没有建议的丢掉', () => {
     expect(ltFixes('I like the hotle', [m(11, 5, 'hotel', 'MORFOLOGIK_RULE_EN_US', 'TYPOS')])).toEqual([{ wrong: 'hotle', right: 'hotel', why: 'msg', cat: 'word' }])

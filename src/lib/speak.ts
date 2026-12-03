@@ -129,6 +129,10 @@ export type Resume = { v: 1; level: string; stage: Stage; queue: QuizItem[]; mis
 
 const isObj = (x: unknown): x is Record<string, unknown> => !!x && typeof x === 'object' && !Array.isArray(x)
 const strings = (x: unknown) => Array.isArray(x) && x.every((s) => typeof s === 'string')
+const texts = (x: Record<string, unknown>, keys: string[]) => keys.every((k) => typeof x[k] === 'string')
+// 小考的一题：画面要用到的栏位都在
+const goodItem = (x: unknown, words: string[]) =>
+  isObj(x) && words.includes(x.word as string) && (x.kind === 'blank' ? texts(x, ['zh', 'text', 'answer', 'sentence']) : (x.kind === 'en-zh' || x.kind === 'zh-en') && typeof x.zh === 'string' && strings(x.options) && (x.options as string[]).length > 1)
 
 // 存的进度对不上现在的关卡内容（改过关卡、坏掉的资料）→ null，从头开始
 export function validResume(raw: unknown): Resume | null {
@@ -138,9 +142,10 @@ export function validResume(raw: unknown): Resume | null {
   const words = quizWords(level)
   const { stage, queue, missed, total, q, mode, results } = raw
   if (!['preview', 'quiz', 'talk'].includes(stage as string) || !['ai', 'plain'].includes(mode as string)) return null
-  if (!Number.isInteger(q) || (q as number) < 0 || (q as number) > level.questions.length) return null
+  // 对话阶段的题号一定要还有题；小考阶段一定要还有题（不然画面会当掉）
+  if (!Number.isInteger(q) || (q as number) < 0 || (q as number) >= level.questions.length) return null
   if (!Array.isArray(results) || results.length !== q || !results.every((r) => isObj(r) && typeof r.first === 'string' && typeof r.final === 'string' && typeof r.firstTry === 'boolean' && Array.isArray(r.found))) return null
-  if (!Array.isArray(queue) || !queue.every((x) => isObj(x) && ['en-zh', 'zh-en', 'blank'].includes(x.kind as string) && words.includes(x.word as string))) return null
+  if (!Array.isArray(queue) || !queue.every((x) => goodItem(x, words)) || (stage === 'quiz' && !queue.length)) return null
   if (!strings(missed) || !Number.isInteger(total) || typeof raw.at !== 'number') return null
   return raw as unknown as Resume
 }

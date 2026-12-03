@@ -14,28 +14,34 @@ export type Verdict = { answered: boolean; how: string; errors: Fix[]; corrected
 
 const CJK = /[㐀-鿿]/
 const PRON = 'i|you|he|she|it|we|they'
-// 完整写法一律换成缩写（I am → I'm、do not → don't），两边换完再比
-const CONTRACT: [RegExp, string][] = [
-  [/\bwill not\b/g, "won't"],
-  [/\bcan ?not\b/g, "can't"],
-  [/\b(do|does|did|is|are|was|were|have|has|had|would|should|could|must|need) not\b/g, "$1n't"],
-  [/\bi am\b/g, "i'm"],
-  [/\b(you|we|they) are\b/g, "$1're"],
-  [new RegExp(`\\b(${PRON}|that|there|what|who|where|here) (is|has)\\b`, 'g'), "$1's"],
-  [/\b(i|you|we|they) have\b/g, "$1've"],
-  [new RegExp(`\\b(${PRON}) will\\b`, 'g'), "$1'll"],
-  [new RegExp(`\\b(${PRON}) (would|had)\\b`, 'g'), "$1'd"],
+// 意思确定的缩写换回完整写法（I'm → I am、don't → do not）；'d（would / had）、's（is / has）两种都可能，留着让比对时两边都认
+const EXPAND: [RegExp, string][] = [
+  [/\bwon't\b/g, 'will not'],
+  [/\bcan't\b/g, 'can not'],
+  [/\bcannot\b/g, 'can not'],
+  [/\blet's\b/g, 'let us'],
+  [/n't\b/g, ' not'],
+  [/'m\b/g, ' am'],
+  [/'re\b/g, ' are'],
+  [/'ve\b/g, ' have'],
+  [/'ll\b/g, ' will'],
+  [/'d\b/g, " 'd"],
+  [new RegExp(`\\b(${PRON}|that|there|what|who|where|here)'s\\b`, 'g'), "$1 's"],
 ]
-const canon = (s: string) =>
-  CONTRACT.reduce(
-    (t, [re, to]) => t.replace(re, to),
-    normalize(s)
-      .replace(/[^\p{L}\p{N}']+/gu, ' ')
-      .trim(),
-  )
+const words = (s: string) =>
+  EXPAND.reduce((t, [re, to]) => t.replace(re, to), normalize(s).replace(/[^\p{L}\p{N}']+/gu, ' '))
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+const EITHER: Record<string, string[]> = { "'d": ['would', 'had'], "'s": ['is', 'has'] }
+const sameWord = (a: string, b: string) => a === b || !!EITHER[a]?.includes(b) || !!EITHER[b]?.includes(a)
 
-// 照着打：大小写、标点、缩写、弯引号都不管，其他要一模一样
-export const sameSentence = (typed: string, target: string) => canon(typed) === canon(target)
+// 照着打：大小写、标点、缩写、弯引号都不管，其他要一模一样（I would 和 I had 不一样：她最弱的就是这个）
+export function sameSentence(typed: string, target: string): boolean {
+  const a = words(typed)
+  const b = words(target)
+  return a.length === b.length && a.every((w, i) => sameWord(w, b[i]))
+}
 
 // 至少 3 个英文字、没有中文（只回 No.、夹中文都要重答）
 export const enoughWords = (text: string) => !CJK.test(text) && (text.match(/[a-z]+/gi)?.length ?? 0) >= 3
@@ -90,18 +96,30 @@ export function parseVerdict(text: string, answer: string): Verdict | null {
   }
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
   const r = raw as Record<string, unknown>
-  const errors = (Array.isArray(r.errors) ? r.errors : [])
+  const listed = Array.isArray(r.errors) ? r.errors : []
+  // right 空的是「这个字要删掉」，不能丢（不然错的句子会被放过）；wrong 空的是「这里少了一个字」
+  let errors = listed
     .map((e) => (e && typeof e === 'object' ? (e as Record<string, unknown>) : {}))
     .map((e): Fix => ({ wrong: str(e.wrong), right: str(e.right), why: str(e.why), cat: CATEGORIES.includes(e.cat as Category) ? (e.cat as Category) : 'other' }))
-    .filter((e) => e.right && !sameSentence(e.wrong, e.right))
-  const corrected = str(r.corrected) || answer
+    .filter((e) => (e.wrong || e.right) && !sameSentence(e.wrong, e.right))
+  let corrected = str(r.corrected) || answer
+  // 说有错、可是每一笔都看不懂：正确的句子跟她的不一样，就整句当一个错
+  if (listed.length && !errors.length && !sameSentence(corrected, answer)) errors = [{ wrong: answer, right: corrected, why: '', cat: 'other' }]
+  // 说有错、可是给的正确句子跟她的一样：自己把错改进去（照着打的那句才不会是错的）
+  if (errors.length && sameSentence(corrected, answer)) corrected = applyFixes(answer, errors)
   const natural = str(r.natural)
   return { answered: r.answered !== false, how: str(r.how), errors, corrected, ...(natural && !sameSentence(natural, corrected) ? { natural } : {}) }
 }
 
-// Gemini 检查一句（先 Flash，太忙就换 Flash-Lite）
+const escape = (x: string) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+function applyFixes(answer: string, errors: Fix[]) {
+  const out = errors.reduce((t, e) => (e.wrong ? t.replace(new RegExp(`(?<![A-Za-z'])${escape(e.wrong)}(?![A-Za-z'])`, 'i'), e.right) : t), answer)
+  return out.replace(/\s+/g, ' ').replace(/\s+([.,!?])/g, '$1').trim()
+}
+
+// Gemini 检查一句（先 Flash，太忙就换 Flash-Lite）；25 秒没回就当出错（不让她一直看着 Checking…）
 export async function aiCheck(key: string, q: Question, answer: string): Promise<Verdict> {
-  const { json } = await generate(key, rankModels(await modelsFor(key), 'flash'), checkBody(q, answer))
+  const { json } = await generate(key, rankModels(await modelsFor(key), 'flash'), checkBody(q, answer), 25_000)
   const c = json.candidates?.[0]
   const text = (c?.content?.parts ?? []).map((p: { text?: string }) => p.text ?? '').join('')
   const v = c && (c.finishReason ?? 'STOP') === 'STOP' ? parseVerdict(text, answer) : null
@@ -125,17 +143,19 @@ export class LtError extends Error {
   }
 }
 
-// 只看文法、拼字、用错字；标点、大小写、排版、风格不算。没打撇号（dont）、小写 i 也不算（她练的是说）
+// 只看文法、拼字、用错字；标点、大小写、排版、风格不算。没打撇号（dont、ive、lets）、小写（i、chicago）也不算（她练的是说）；
+// 大写开头的拼字错多半是人名地名，也不算
 const LT_KEEP = ['GRAMMAR', 'TYPOS', 'CONFUSED_WORDS', 'COLLOCATIONS']
 const LT_SKIP = ['EN_CONTRACTION_SPELLING', 'I_LOWERCASE']
 type LtMatch = { offset: number; length: number; message: string; replacements?: { value: string }[]; rule: { id: string; category: { id: string } } }
 
 export function ltFixes(text: string, matches: unknown[]): Fix[] {
-  return (matches as LtMatch[])
-    .filter((m) => LT_KEEP.includes(m.rule?.category?.id) && !LT_SKIP.includes(m.rule.id))
+  const list = (matches as LtMatch[]).filter((m) => LT_KEEP.includes(m.rule?.category?.id) && !LT_SKIP.includes(m.rule.id))
+  return list
     .map((m): Fix => ({ wrong: text.slice(m.offset, m.offset + m.length), right: m.replacements?.[0]?.value ?? '', why: m.message, cat: m.rule.category.id === 'GRAMMAR' ? 'other' : 'word' }))
-    .filter((f) => f.right)
+    .filter((f, i) => f.right && plainWord(f.wrong) !== plainWord(f.right) && !(/^MORFOLOGIK/.test(list[i].rule.id) && /^[A-Z]/.test(f.wrong)))
 }
+const plainWord = (x: string) => x.toLowerCase().replace(/['’]/g, '')
 
 // 她的句子放在 POST 的内容里，不放网址；10 秒没回就当连不上
 export async function ltCheck(text: string): Promise<Fix[]> {

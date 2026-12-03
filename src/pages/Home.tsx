@@ -62,7 +62,7 @@ export default function Home({ name, onReview, onWatch, onRead, onSpeak }: { nam
   // 黑色的「下一件」：Review → Watch → Read → Speak（没有新闻时那一行不显示，跳过）
   const watchNext = !watchDone && reviewDone
   const readNext = !readDone && reviewDone && watchDone
-  const speakNext = !speakDone && reviewDone && watchDone && (readDone || !pick)
+  const speakNext = !speakDone && !!next && reviewDone && watchDone && (readDone || !pick)
   const R = 25
   const C = 2 * Math.PI * R
 

@@ -55,10 +55,10 @@ export class GeminiError extends Error {
 
 // 2 分钟没回应就放弃（网路卡住时不会一直等，后面的事才能继续）
 const TIMEOUT = 120_000
-async function call(path: string, key: string, init?: RequestInit) {
+async function call(path: string, key: string, init?: RequestInit, timeout = TIMEOUT) {
   let r: Response
   const stop = new AbortController()
-  const timer = setTimeout(() => stop.abort(), TIMEOUT)
+  const timer = setTimeout(() => stop.abort(), timeout)
   try {
     r = await fetch(`${API}/${path}`, { ...init, signal: stop.signal, headers: { 'content-type': 'application/json', 'x-goog-api-key': key, ...init?.headers } })
   } catch {
@@ -88,10 +88,11 @@ export function modelsFor(key: string): Promise<GeminiModel[]> {
 }
 
 // 照顺序试：模型太忙（503）、出错（500）、被 Google 停掉（404）就换下一个；其他错误（钥匙、额度、没网）直接丢
-export async function generate(key: string, models: string[], body: object): Promise<{ json: any; model: string }> {
+// timeout：等每个模型多久（预设 2 分钟；口语检查等不了那么久）
+export async function generate(key: string, models: string[], body: object, timeout = TIMEOUT): Promise<{ json: any; model: string }> {
   for (const model of models) {
     try {
-      return { json: await call(`models/${model}:generateContent`, key, { method: 'POST', body: JSON.stringify(body) }), model }
+      return { json: await call(`models/${model}:generateContent`, key, { method: 'POST', body: JSON.stringify(body) }, timeout), model }
     } catch (e) {
       if (!(e instanceof GeminiError) || ![503, 500, 404].includes(e.status)) throw e
     }

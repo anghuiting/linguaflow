@@ -39,11 +39,17 @@ export default function Me({ email, defaultName }: { email: string; defaultName:
   }, [settings.name])
   const saveName = () => name.trim() !== (settings.name ?? '') && saveSettings({ name: name.trim() || undefined })
 
-  // 口语的进度、错误、回答要另外读；读不到（没网又没存在手机里）也要能导出单词库
-  async function exportData() {
+  // 口语的进度、错误、回答要另外读：一进来就先读好（iPhone 要在按下去的当下下载，不能按了才等资料）。
+  // 读不到（没网又没存在手机里）也要能导出单词库
+  const [spoken, setSpoken] = useState<Awaited<ReturnType<typeof speakBackup>> | null>(null)
+  useEffect(() => {
+    speakBackup()
+      .catch(() => ({ speak: {}, mistakes: [], doubts: [], answers: [] }))
+      .then(setSpoken)
+  }, [])
+  function exportData() {
     const now = Date.now()
-    const spoken = await speakBackup().catch(() => ({ speak: {}, mistakes: [], doubts: [], answers: [] }))
-    download(makeBackup({ vocab: vocab ?? [], known: [...(known ?? [])], settings, days: days ?? {}, ...spoken }, now), backupName(now))
+    download(makeBackup({ vocab: vocab ?? [], known: [...(known ?? [])], settings, days: days ?? {}, ...spoken! }, now), backupName(now))
   }
 
   return (
@@ -90,7 +96,7 @@ export default function Me({ email, defaultName }: { email: string; defaultName:
 
       <div className={glass + ' divide-y divide-white/70'}>
         <Row title="Export data" hint="下载一个备份档：全部的词、复习进度、设定、学习纪录">
-          <button className={btnGhost + ' w-full'} onClick={exportData} disabled={!vocab || !known || !days}>
+          <button className={btnGhost + ' w-full'} onClick={exportData} disabled={!vocab || !known || !days || !spoken}>
             Download backup
           </button>
         </Row>
