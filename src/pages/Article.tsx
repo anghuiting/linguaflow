@@ -2,11 +2,11 @@ import { useEffect, useMemo, useState } from 'react'
 import { IconBack, IconCheck } from '../icons'
 import { SOURCES } from '../lib/feeds'
 import { formsOf, loadShard, normalize, shardKey } from '../lib/dict'
-import { GeminiError, listModels, pickModel, translate } from '../lib/gemini'
+import { GeminiError, translate } from '../lib/gemini'
 import { isMastered } from '../lib/srs'
 import { phraseCandidates, sentenceAt, tokenize } from '../lib/text'
 import { vocabId } from '../lib/vocab'
-import { saveAi, useAi } from '../store/ai'
+import { useAi } from '../store/ai'
 import { logActivity, useStudyTimer } from '../store/days'
 import { markRead, toggleSaved } from '../store/news'
 import { useVocab } from '../store/vocab'
@@ -43,20 +43,11 @@ export default function Article({ n, onBack }: { n: News; onBack: () => void }) 
   const paras = useMemo(() => n.paragraphs.map((p) => tokenize(p)), [n.paragraphs])
 
   async function translateParagraph(i: number) {
-    if (!ai?.key || !ai.model || tr[i]?.busy || tr[i]?.text) return
+    if (!ai?.key || tr[i]?.busy || tr[i]?.text) return
     setTr((t) => ({ ...t, [i]: { busy: true } }))
     try {
-      let text: string
-      try {
-        text = await translate(n.paragraphs[i], ai.key, ai.model)
-      } catch (e) {
-        // 模型被 Google 停掉了（404）：重新选一个免费的模型再试一次
-        if (!(e instanceof GeminiError) || e.status !== 404) throw e
-        const model = pickModel(await listModels(ai.key))
-        if (!model) throw e
-        saveAi({ key: ai.key, model })
-        text = await translate(n.paragraphs[i], ai.key, model)
-      }
+      // 模型太忙或被停掉时，translate 自己会换下一个
+      const text = await translate(n.paragraphs[i], ai.key)
       setTr((t) => ({ ...t, [i]: { text } }))
     } catch (e) {
       setTr((t) => ({ ...t, [i]: { err: e instanceof GeminiError ? e.message : '翻译失败' } }))
