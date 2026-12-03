@@ -7,8 +7,8 @@ import { Logo, NAV_ICONS } from './icons'
 import Home from './pages/Home'
 import Login from './pages/Login'
 import Me from './pages/Me'
-import Soon from './pages/Soon'
 import Read from './pages/Read'
+import Speak from './pages/Speak'
 import Watch, { type WatchOpen } from './pages/Watch'
 import Words from './pages/Words'
 import { WordSheetHost } from './pages/WordSheet'
@@ -55,12 +55,15 @@ function Shell({ email }: { email: string }) {
   const [readOpen, setReadOpen] = useState<string | undefined>()
   // 从 Home 点「继续看」：进 Watch 直接打开那一支
   const [watchOpen, setWatchOpen] = useState<WatchOpen | undefined>()
+  // 从 Home 点 Speak：进 Speak 直接打开下一关
+  const [speakOpen, setSpeakOpen] = useState<string | undefined>()
   // 不在 Home 时按手机返回键回 Home
   useBack(() => setPage('home'), page !== 'home')
   const go = (p: Page) => {
     setWordsStart('home')
     setReadOpen(undefined)
     setWatchOpen(undefined)
+    setSpeakOpen(undefined)
     setPage(p)
     scrollTo(0, 0)
   }
@@ -85,7 +88,7 @@ function Shell({ email }: { email: string }) {
     ),
     watch: <Watch open={watchOpen} />,
     read: <Read open={readOpen} />,
-    speak: <Soon page="speak" />,
+    speak: <Speak open={speakOpen} />,
     words: <Words start={wordsStart} />,
     me: <Me email={email} defaultName={nameOf(email)} />,
   }
