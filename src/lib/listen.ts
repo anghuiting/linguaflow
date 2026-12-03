@@ -46,8 +46,13 @@ export function listenNote(error: string): string | null {
   return '语音转文字出错了，先打字'
 }
 
-// 开始听：一边说一边把听到的给 onText；停了（说完、出错、被停掉）叫 onEnd，出错时带一句说明。
-// 用美式（写好的句子都是美式拼法）。回传的函数：stop 把说到一半的也收进来，abort 不要了
+// iPhone 说完不一定回报（不叫 onend），stop() 也不一定回报：App 自己算
+const SILENCE = 2500 // 这么久没听到新的字就当作说完了
+const FIRST = 8000 // 按了一直没说话
+const GRACE = 1500 // 叫它停以后，这么久还没回报就当作停了
+
+// 开始听：一边说一边把听到的给 onText；停了（说完、出错、被停掉）叫一次 onEnd，出错时带一句说明。
+// 用美式（写好的句子都是美式拼法）。stop：把说到一半的也收进来再结束；abort：不要了，之后什么都不叫
 export function listen(onText: (heard: string) => void, onEnd: (note: string | null) => void): { stop: () => void; abort: () => void } | null {
   const R = Recognizer()
   if (!R) return null
@@ -59,18 +64,44 @@ export function listen(onText: (heard: string) => void, onEnd: (note: string | n
   r.continuous = false
   let live = true
   let note: string | null = null
-  r.onresult = (e) => live && onText(heardText(e.results))
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const finish = () => {
+    if (!live) return
+    live = false
+    clearTimeout(timer)
+    onEnd(note)
+  }
+  const stop = () => {
+    if (!live) return
+    clearTimeout(timer)
+    timer = setTimeout(() => {
+      r.abort()
+      finish()
+    }, GRACE)
+    r.stop()
+  }
+  const wait = (ms: number) => {
+    clearTimeout(timer)
+    timer = setTimeout(stop, ms)
+  }
+  r.onresult = (e) => {
+    if (!live) return
+    onText(heardText(e.results))
+    wait(SILENCE)
+  }
   r.onerror = (e) => (note = listenNote(e.error))
-  r.onend = () => live && onEnd(note)
+  r.onend = finish
   try {
     r.start()
   } catch {
     return null
   }
+  wait(FIRST)
   return {
-    stop: () => r.stop(),
+    stop,
     abort: () => {
       live = false
+      clearTimeout(timer)
       r.abort()
     },
   }

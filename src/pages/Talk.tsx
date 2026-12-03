@@ -59,13 +59,7 @@ export default function Talk({ level, q, mode, note, onNext }: { level: Level; q
 
   // 按一下开始听，说的字接在框里已经有的后面（不自动送出：听错的字她先改）；在听的时候再按一下就停
   function toggleMic() {
-    const m = mic.current
-    if (m) {
-      m.stop()
-      // 有的手机停了不回报：2 秒后还没停就不等了，免得框一直锁着
-      setTimeout(() => mic.current === m && stopMic(), 2000)
-      return
-    }
+    if (mic.current) return mic.current.stop()
     const before = input
     let heard = false
     setMicNote(null)
@@ -77,7 +71,7 @@ export default function Talk({ level, q, mode, note, onNext }: { level: Level; q
       (note) => {
         mic.current = null
         setListening(false)
-        setMicNote(note ?? (heard ? '听错的字可以先改一改，再按 Send' : null))
+        setMicNote(note ?? (heard ? '听错的字可以先改一改，再按 Send' : '没听到声音，按麦克风再说一次'))
       },
     )
     if (mic.current) setListening(true)
@@ -190,8 +184,12 @@ export default function Talk({ level, q, mode, note, onNext }: { level: Level; q
             rows={3}
             placeholder={(CAN_LISTEN ? 'Type or say ' : 'Type ') + (t.step === 'copy' || t.step === 'pick' ? 'the sentence above' : 'your answer in English')}
             value={input}
-            readOnly={listening}
-            onChange={(e) => setInput(e.target.value)}
+            // 在听的时候她点框或打字：不听了，用她打的（框永远不锁，键盘一定叫得出来）
+            onFocus={() => mic.current && stopMic()}
+            onChange={(e) => {
+              if (mic.current) stopMic()
+              setInput(e.target.value)
+            }}
             onKeyDown={(e) => {
               if (submitsOnEnter(e) && !e.shiftKey) {
                 e.preventDefault()
