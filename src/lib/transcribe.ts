@@ -1,0 +1,109 @@
+// AI 字幕：Gemini 听公开的 YouTube 影片，3 分钟一段写出带时间的字幕（2026-12-03 试验过的做法，见设计文件 8.4）
+import { generate, modelsFor, rankModels } from './gemini'
+
+export type Line = { t: number; text: string } // t：从影片开头算的秒数
+export const SEG = 180
+export const AHEAD = 360
+export const segOf = (sec: number) => Math.floor(sec / SEG)
+
+// 这一段从第几秒听到第几秒（最后一段到影片结尾；长度还不知道就整整一段）
+export function segmentRange(seg: number, duration: number): [number, number] {
+  return [seg * SEG, duration > 0 ? Math.min((seg + 1) * SEG, Math.ceil(duration)) : (seg + 1) * SEG]
+}
+
+// 还要听写哪几段：在播时准备到 6 分钟后，暂停时只要现在这段
+export function segsToFetch(pos: number, duration: number, done: number[], playing: boolean): number[] {
+  const first = segOf(pos)
+  const last = playing ? segOf(Math.min(pos + AHEAD, duration > 0 ? duration - 0.5 : Infinity)) : first
+  const out: number[] = []
+  for (let s = first; s <= last; s++) if (!done.includes(s)) out.push(s)
+  return out
+}
+
+export const PROMPT =
+  'Transcribe every word spoken in English in this part of the video, verbatim (keep filler words like "um", "like", do not fix grammar, do not summarize or skip anything). Split into short lines of at most about 12 words, breaking at natural pauses. For each line give "t": the time the line starts, as MM:SS measured from the beginning of the whole video. If nobody speaks, return an empty list.'
+
+// 只需要声音：画面解析度低、每 5 秒一格就好（省额度）
+export function transcribeBody(videoId: string, seg: number, duration: number): object {
+  const [start, end] = segmentRange(seg, duration)
+  return {
+    contents: [
+      {
+        parts: [
+          { file_data: { file_uri: `https://www.youtube.com/watch?v=${videoId}` }, video_metadata: { start_offset: `${start}s`, end_offset: `${end}s`, fps: 0.2 } },
+          { text: PROMPT },
+        ],
+      },
+    ],
+    generationConfig: {
+      responseMimeType: 'application/json',
+      responseSchema: { type: 'ARRAY', items: { type: 'OBJECT', properties: { t: { type: 'STRING' }, text: { type: 'STRING' } }, required: ['t', 'text'] } },
+      mediaResolution: 'MEDIA_RESOLUTION_LOW',
+    },
+  }
+}
+
+// "1:05" / "01:05" / "1:02:03" / 65 → 秒；看不懂 → NaN
+const toSec = (t: unknown) => (typeof t === 'number' ? t : typeof t === 'string' && /^\d+(:\d+){1,2}$/.test(t.trim()) ? t.trim().split(':').reduce((a, b) => a * 60 + Number(b), 0) : NaN)
+
+// 模型回来的 JSON → 这一段的字幕。时间应该从影片开头算；要是这段不是第一段、全部都小于 3 分钟，就是从这段开头算的
+export function parseLines(text: string, seg: number): Line[] {
+  let raw: unknown
+  try {
+    raw = JSON.parse(text)
+  } catch {
+    return []
+  }
+  if (!Array.isArray(raw)) return []
+  let lines = raw
+    .map((x) => ({ t: toSec((x as { t?: unknown })?.t), text: String((x as { text?: unknown })?.text ?? '').trim() }))
+    .filter((l) => Number.isFinite(l.t) && l.text)
+  if (seg > 0 && lines.length && lines.every((l) => l.t < SEG)) lines = lines.map((l) => ({ ...l, t: l.t + seg * SEG }))
+  return lines.filter((l) => l.t >= seg * SEG - 2 && l.t <= (seg + 1) * SEG + 2).sort((a, b) => a.t - b.t)
+}
+
+const plain = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}\s']/gu, '').replace(/\s+/g, ' ').trim()
+
+// 新的一段合进已有的：两段交界常常同一句出现两次（时间差 2 秒内、文字一样或互相包含）→ 不要重复
+export function mergeLines(have: Line[], add: Line[]): Line[] {
+  const keep = add.filter((a) => {
+    const p = plain(a.text)
+    return !have.some((h) => {
+      if (Math.abs(h.t - a.t) > 2) return false
+      const q = plain(h.text)
+      return p === q || p.includes(q) || q.includes(p)
+    })
+  })
+  return [...have, ...keep].sort((a, b) => a.t - b.t)
+}
+
+// 现在播到哪一行（-1：第一行还没开始）
+export function lineAt(lines: Line[], sec: number): number {
+  let i = -1
+  for (let j = 0; j < lines.length && lines[j].t <= sec + 0.2; j++) i = j
+  return i
+}
+
+// 那一行的原声：开始前 0.5 秒，到下一行开始后 0.3 秒（最多 10 秒；最后一行播 6 秒）
+export function clipFor(lines: Line[], i: number): { sec: number; end: number } {
+  const t = lines[i].t
+  const next = lines[i + 1]
+  return { sec: Math.max(0, t - 0.5), end: next ? Math.min(next.t + 0.3, t + 10) : t + 6 }
+}
+
+// 听写出错之后怎么办（message 是 geminiError 的中文）：等一下再试、这支影片不试了、或今天都不试了
+export function nextStep(e: { status: number; message: string }): { wait?: number; stop?: 'video' | 'today'; show: string } {
+  if (e.status === 429) return e.message.includes('今天') ? { stop: 'today', show: 'AI 字幕今天的免费额度用完了，明天会自动恢复。影片照常看。' } : { wait: 60_000, show: '请求太多，等一分钟后继续听写' }
+  if (e.status === 503) return { wait: 30_000, show: 'Google 那边现在太忙，等一下自动再试' }
+  if (e.status === 0) return { wait: 15_000, show: '没网，连网后继续听写' }
+  if (e.status === 400 || e.status === 403)
+    return e.message.includes('钥匙') ? { stop: 'video', show: '钥匙好像不对，去 Me 重新贴一次' } : { stop: 'video', show: '这支影片 AI 听不到（可能不是公开影片），先用 YouTube 自己的字幕' }
+  return { wait: 60_000, show: `AI 字幕暂时出不来（错误 ${e.status}），等一下自动再试` }
+}
+
+// 听写一段：Flash-Lite 先，太忙就换（generate 会换）；出错直接往上丢（GeminiError，交给 nextStep）
+export async function transcribeSeg(key: string, videoId: string, seg: number, duration: number): Promise<Line[]> {
+  const { json } = await generate(key, rankModels(await modelsFor(key), 'lite'), transcribeBody(videoId, seg, duration))
+  const text = (json.candidates?.[0]?.content?.parts ?? []).map((p: { text?: string }) => p.text ?? '').join('')
+  return parseLines(text, seg)
+}
