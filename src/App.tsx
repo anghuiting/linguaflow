@@ -9,6 +9,7 @@ import Login from './pages/Login'
 import Me from './pages/Me'
 import Soon from './pages/Soon'
 import Read from './pages/Read'
+import Watch, { type WatchOpen } from './pages/Watch'
 import Words from './pages/Words'
 import { WordSheetHost } from './pages/WordSheet'
 import type { NavPage, Page } from './types'
@@ -52,11 +53,14 @@ function Shell({ email }: { email: string }) {
   const [wordsStart, setWordsStart] = useState<'home' | 'review'>('home')
   // 从 Home 点「今天比较容易的一篇」：进 Read 直接打开那篇
   const [readOpen, setReadOpen] = useState<string | undefined>()
+  // 从 Home 点「继续看」：进 Watch 直接打开那一支
+  const [watchOpen, setWatchOpen] = useState<WatchOpen | undefined>()
   // 不在 Home 时按手机返回键回 Home
   useBack(() => setPage('home'), page !== 'home')
   const go = (p: Page) => {
     setWordsStart('home')
     setReadOpen(undefined)
+    setWatchOpen(undefined)
     setPage(p)
     scrollTo(0, 0)
   }
@@ -75,7 +79,7 @@ function Shell({ email }: { email: string }) {
         }}
       />
     ),
-    watch: <Soon page="watch" />,
+    watch: <Watch open={watchOpen} />,
     read: <Read open={readOpen} />,
     speak: <Soon page="speak" />,
     words: <Words start={wordsStart} />,

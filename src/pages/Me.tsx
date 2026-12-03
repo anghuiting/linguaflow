@@ -6,7 +6,8 @@ import { backupName, makeBackup } from '../lib/backup'
 import { GeminiError, listModels, pickModel } from '../lib/gemini'
 import { speak } from '../lib/speech'
 import { SCHEMA_VERSION } from '../lib/version'
-import { saveAi, useAi } from '../store/ai'
+import { saveAi, saveYoutube, useAi, useYoutube } from '../store/ai'
+import { checkYoutubeKey, YoutubeError } from '../lib/youtube'
 import { download } from '../store/core'
 import { useDays } from '../store/days'
 import { saveSettings, useSettings } from '../store/settings'
@@ -82,6 +83,7 @@ export default function Me({ email, defaultName }: { email: string; defaultName:
       </div>
 
       <GeminiSetup />
+      <YoutubeSetup />
 
       <div className={glass + ' divide-y divide-white/70'}>
         <Row title="Export data" hint="下载一个备份档：全部的词、复习进度、设定、学习纪录">
@@ -149,6 +151,61 @@ function GeminiSetup() {
               {state.busy ? 'Checking…' : 'Save'}
             </button>
             <p className="text-xs text-muted">免费版的 Google 可能会用你翻译的内容改进它的产品。</p>
+          </div>
+        )}
+      </Row>
+    </div>
+  )
+}
+
+// YouTube 搜索的钥匙：她自己在 Google Cloud 建、自己贴；存之前先试一次（只用 1 单位的额度）
+function YoutubeSetup() {
+  const yt = useYoutube()
+  const [key, setKey] = useState('')
+  const [state, setState] = useState<{ busy?: boolean; err?: string }>({})
+  async function save() {
+    setState({ busy: true })
+    try {
+      await checkYoutubeKey(key.trim())
+      saveYoutube({ key: key.trim() })
+      setKey('')
+      setState({})
+    } catch (e) {
+      setState({ err: e instanceof YoutubeError ? e.message : '没办法确认这把钥匙，稍后再试' })
+    }
+  }
+  return (
+    <div className={glass + ' divide-y divide-white/70'}>
+      <Row title="YouTube search" hint="在 Watch 里直接搜索 YouTube。免费，每天大约 100 次。不设也可以贴连结看。">
+        {yt?.key ? (
+          <div className="flex items-center gap-2">
+            <p className="flex-1 text-sm">已设定</p>
+            <button className="rounded-full bg-pink-soft px-3.5 py-1.5 text-sm text-bad active:opacity-60" onClick={() => confirm('删掉 YouTube 钥匙？Watch 会先只能贴连结。') && saveYoutube({})}>
+              Remove
+            </button>
+          </div>
+        ) : (
+          <div className="space-y-2.5">
+            <p className="text-sm leading-relaxed">
+              1. 打开{' '}
+              <a className="font-semibold text-lav-deep underline" href="https://console.cloud.google.com/" target="_blank" rel="noreferrer">
+                console.cloud.google.com
+              </a>
+              ，上面选你建 Gemini 钥匙的那个项目（没有绑信用卡的）
+              <br />
+              2. 搜索「YouTube Data API v3」→ 按「启用」
+              <br />
+              3. 左边「凭证」→「建立凭证」→「API 金钥」
+              <br />
+              4. 按那把钥匙：「应用程式限制」选「网站」，加上 https://anghuiting.github.io/* ；「API 限制」只勾「YouTube Data API v3」→ 储存
+              <br />
+              5. 复制钥匙，贴在下面
+            </p>
+            <input className={field} type="password" autoComplete="off" placeholder="Paste your API key" value={key} onChange={(e) => setKey(e.target.value)} aria-label="YouTube API key" />
+            {state.err && <p className="text-sm text-bad">{state.err}</p>}
+            <button className={btnPrimary + ' w-full'} onClick={save} disabled={!key.trim() || state.busy}>
+              {state.busy ? 'Checking…' : 'Save'}
+            </button>
           </div>
         )}
       </Row>
