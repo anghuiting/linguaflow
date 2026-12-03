@@ -1,8 +1,7 @@
 import { memo, useCallback, useEffect, useRef, useState } from 'react'
-import { dateKey } from '../lib/days'
 import { GeminiError } from '../lib/gemini'
 import { phraseCandidates } from '../lib/text'
-import { clipFor, lineAt, nextStep, segOf, segsToFetch, transcribeSeg } from '../lib/transcribe'
+import { clipFor, failureAction, isStoppedToday, lineAt, markStoppedToday, nextStep, segOf, segsToFetch, transcribeSeg } from '../lib/transcribe'
 import { clock } from '../lib/videoList'
 import { useAi } from '../store/ai'
 import { useSyncStatus } from '../store/core'
@@ -13,20 +12,26 @@ import { chip, glass } from '../ui'
 import { Tappable, useLearning } from './Tappable'
 import { openWord } from './WordSheet'
 
-// 今天的听写额度用完了：这次打开 App 的所有影片都先不听写（明天自动恢复）
-let stoppedDay: string | null = null
-const stoppedToday = () => stoppedDay === dateKey(Date.now())
-
-// 边看边听写：一次一段（3 分钟），在播时准备到 6 分钟后、暂停时只准备现在这段；出错照 nextStep 等一下再试或停掉
+// 边看边听写：一次一段（3 分钟），在播时准备到 6 分钟后、暂停时只准备现在这段；出错照 nextStep 等一下再试或停掉，
+// 同一段一直失败就跳过、连续失败太多次就不听写了（failureAction）
 export function useAiSubs(o: { videoId: string; duration: number; pos: number; playing: boolean; on: boolean; key?: string; online: boolean; subs: Subs | null | undefined }) {
   const [busy, setBusy] = useState(false)
   // 今天已经停了（另一支影片用完额度）：一打开就说
-  const [note, setNote] = useState<string | undefined>(() => (stoppedToday() ? nextStep({ status: 429, message: '今天' }).show : undefined))
-  const [stopped, setStopped] = useState<'video' | 'today' | undefined>(() => (stoppedToday() ? 'today' : undefined))
+  const [note, setNote] = useState<string | undefined>(() => (isStoppedToday(Date.now()) ? nextStep({ status: 429, message: '今天' }).show : undefined))
+  const [stopped, setStopped] = useState<'video' | 'today' | undefined>(() => (isStoppedToday(Date.now()) ? 'today' : undefined))
   const latest = useRef(o)
   latest.current = o
   const running = useRef(false)
   const waitUntil = useRef(0)
+  // 每段失败几次、跳过的段、连续失败几次（换一支影片就重来）
+  const failures = useRef(new Map<number, number>())
+  const skipped = useRef(new Set<number>())
+  const streak = useRef(0)
+  useEffect(() => {
+    failures.current = new Map()
+    skipped.current = new Set()
+    streak.current = 0
+  }, [o.videoId])
 
   useEffect(() => {
     if (!o.on || !o.key || !o.online || stopped) return
@@ -34,22 +39,35 @@ export function useAiSubs(o: { videoId: string; duration: number; pos: number; p
       const c = latest.current
       // 字幕还在读（undefined）就先不听写，免得重听已经有的段
       if (running.current || Date.now() < waitUntil.current || c.subs === undefined || !(c.duration > 0) || !c.key) return
-      if (stoppedToday()) return setStopped('today')
-      const seg = segsToFetch(c.pos, c.duration, c.subs?.segs ?? [], c.playing)[0]
+      if (isStoppedToday(Date.now())) return setStopped('today')
+      const seg = segsToFetch(c.pos, c.duration, [...(c.subs?.segs ?? []), ...skipped.current], c.playing)[0]
       if (seg === undefined) return
       running.current = true
       setBusy(true)
       transcribeSeg(c.key, c.videoId, seg, c.duration)
         .then((lines) => {
           saveSegment(c.videoId, seg, lines, latest.current.subs ?? null)
+          streak.current = 0
           setNote(undefined)
         })
         .catch((e) => {
           const s = nextStep(e instanceof GeminiError ? e : { status: 500, message: String(e) })
           setNote(s.show)
-          if (s.wait) waitUntil.current = Date.now() + s.wait
-          if (s.stop === 'today') stoppedDay = dateKey(Date.now())
-          if (s.stop) setStopped(s.stop)
+          if (s.stop === 'today') markStoppedToday(Date.now())
+          if (s.stop) return setStopped(s.stop)
+          waitUntil.current = Date.now() + (s.wait ?? 60_000)
+          const n = (failures.current.get(seg) ?? 0) + 1
+          failures.current.set(seg, n)
+          streak.current++
+          const next = failureAction(n, streak.current)
+          if (next === 'giveUp') {
+            setNote('AI 字幕现在出不来，先用 YouTube 自己的字幕')
+            setStopped('video')
+          } else if (next === 'skip') {
+            skipped.current.add(seg)
+            setNote('这一段 AI 听写不出来（可能有背景音乐），先跳过')
+            waitUntil.current = 0
+          }
         })
         .finally(() => {
           running.current = false
@@ -89,14 +107,14 @@ export default function AiSubs(p: Props) {
   const lines = p.subs?.lines ?? []
   const cur = lineAt(lines, p.pos)
 
-  // 听写停掉了（不是公开影片、钥匙不对）：Player 换回 YouTube 字幕
+  // 听写停掉了（不是公开影片、钥匙不对、今天额度用完、一直失败）：Player 换回 YouTube 字幕
   const onStopped = useRef(p.onStopped)
   onStopped.current = p.onStopped
   useEffect(() => {
-    if (stopped === 'video') onStopped.current()
+    if (stopped) onStopped.current()
   }, [stopped])
 
-  // 正在播的那行自动卷进框里；她自己卷动后 5 秒内不自动卷
+  // 正在播的那行自动卷进框里；她自己用手指或滚轮卷动后 5 秒内不自动卷（不能听 onScroll：自动卷动自己也会触发）
   const box = useRef<HTMLDivElement>(null)
   const touched = useRef(0)
   useEffect(() => {
@@ -151,7 +169,7 @@ export default function AiSubs(p: Props) {
               </button>
             </div>
           ) : lines.length > 0 ? (
-            <div ref={box} onScroll={() => (touched.current = Date.now())} onTouchMove={() => (touched.current = Date.now())} className="relative mt-2 max-h-[45dvh] overflow-y-auto">
+            <div ref={box} onTouchMove={() => (touched.current = Date.now())} onWheel={() => (touched.current = Date.now())} className="relative mt-2 max-h-[45dvh] overflow-y-auto">
               {lines.map((l, i) => (
                 <Row key={`${l.t}-${i}`} i={i} t={l.t} text={l.text} current={i === cur} learning={learning} onTime={onTime} onWord={onWord} />
               ))}

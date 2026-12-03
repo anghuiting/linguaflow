@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { IconBack } from '../icons'
-import { lineAt } from '../lib/transcribe'
+import { isStoppedToday, lineAt } from '../lib/transcribe'
 import { clock } from '../lib/videoList'
 import { CAPTURE_REASON, validCapture } from '../lib/vocab'
 import { playerError } from '../lib/youtube'
@@ -87,7 +87,8 @@ export default function Player({ id, start, onBack }: { id: string; start?: numb
     if (!ready || !startOnline || !host.current) return
     let alive = true
     let p: YTPlayer | null = null
-    const captions = !aiOn
+    // 今天的听写额度已经用完：直接用 YouTube 字幕
+    const captions = !aiOn || isStoppedToday(Date.now())
     createPlayer(host.current, { videoId: id, start, captions, onState: (s) => s === 2 && p && saveNow(p), onError: setErr })
       .then((x) => {
         p = x

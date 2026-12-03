@@ -1,5 +1,6 @@
 // AI 字幕：Gemini 听公开的 YouTube 影片，3 分钟一段写出带时间的字幕（2026-12-03 试验过的做法，见设计文件 8.4）
-import { generate, modelsFor, rankModels } from './gemini'
+import { dateKey } from './days'
+import { GeminiError, generate, modelsFor, rankModels } from './gemini'
 
 export type Line = { t: number; text: string } // t：从影片开头算的秒数
 export const SEG = 180
@@ -8,7 +9,7 @@ export const segOf = (sec: number) => Math.floor(sec / SEG)
 
 // 这一段从第几秒听到第几秒（最后一段到影片结尾；长度还不知道就整整一段）
 export function segmentRange(seg: number, duration: number): [number, number] {
-  return [seg * SEG, duration > 0 ? Math.min((seg + 1) * SEG, Math.ceil(duration)) : (seg + 1) * SEG]
+  return [seg * SEG, duration > 0 ? Math.min((seg + 1) * SEG, Math.floor(duration)) : (seg + 1) * SEG]
 }
 
 // 还要听写哪几段：在播时准备到 6 分钟后，暂停时只要现在这段
@@ -43,23 +44,25 @@ export function transcribeBody(videoId: string, seg: number, duration: number): 
   }
 }
 
-// "1:05" / "01:05" / "1:02:03" / 65 → 秒；看不懂 → NaN
-const toSec = (t: unknown) => (typeof t === 'number' ? t : typeof t === 'string' && /^\d+(:\d+){1,2}$/.test(t.trim()) ? t.trim().split(':').reduce((a, b) => a * 60 + Number(b), 0) : NaN)
+// "1:05" / "01:05" / "1:02:03" / "03:10.5" / "65" / 65 → 秒；看不懂 → NaN
+const toSec = (t: unknown) => (typeof t === 'number' ? t : typeof t === 'string' && /^\d+(:\d+){0,2}(\.\d+)?$/.test(t.trim()) ? t.trim().split(':').reduce((a, b) => a * 60 + Number(b), 0) : NaN)
 
-// 模型回来的 JSON → 这一段的字幕。时间应该从影片开头算；要是这段不是第一段、全部都小于 3 分钟，就是从这段开头算的
-export function parseLines(text: string, seg: number): Line[] {
+// 模型回来的 JSON → 这一段的字幕。时间应该从影片开头算；要是这段不是第一段、全部都小于 3 分钟，就是从这段开头算的。
+// null：看不懂（坏掉的 JSON、全部都不在这段里）→ 不能当成听写好了；[]：真的没人说话
+export function parseLines(text: string, seg: number): Line[] | null {
   let raw: unknown
   try {
     raw = JSON.parse(text)
   } catch {
-    return []
+    return null
   }
-  if (!Array.isArray(raw)) return []
+  if (!Array.isArray(raw)) return null
   let lines = raw
     .map((x) => ({ t: toSec((x as { t?: unknown })?.t), text: String((x as { text?: unknown })?.text ?? '').trim() }))
     .filter((l) => Number.isFinite(l.t) && l.text)
   if (seg > 0 && lines.length && lines.every((l) => l.t < SEG)) lines = lines.map((l) => ({ ...l, t: l.t + seg * SEG }))
-  return lines.filter((l) => l.t >= seg * SEG - 2 && l.t <= (seg + 1) * SEG + 2).sort((a, b) => a.t - b.t)
+  const kept = lines.filter((l) => l.t >= seg * SEG - 2 && l.t <= (seg + 1) * SEG + 2).sort((a, b) => a.t - b.t)
+  return raw.length > 0 && kept.length === 0 ? null : kept
 }
 
 const plain = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}\s']/gu, '').replace(/\s+/g, ' ').trim()
@@ -101,9 +104,26 @@ export function nextStep(e: { status: number; message: string }): { wait?: numbe
   return { wait: 60_000, show: `AI 字幕暂时出不来（错误 ${e.status}），等一下自动再试` }
 }
 
-// 听写一段：Flash-Lite 先，太忙就换（generate 会换）；出错直接往上丢（GeminiError，交给 nextStep）
+// 同一段失败几次就先跳过这段、连续失败几次这支影片就不听写了（换回 YouTube 字幕），不会一直重试
+export function failureAction(segFailures: number, streak: number): 'retry' | 'skip' | 'giveUp' {
+  if (streak >= 6) return 'giveUp'
+  return segFailures >= 3 ? 'skip' : 'retry'
+}
+
+// 今天的听写额度用完了：这次打开 App 的所有影片都先不听写，明天自动恢复
+let stoppedDay: string | null = null
+export const markStoppedToday = (now: number) => {
+  stoppedDay = dateKey(now)
+}
+export const isStoppedToday = (now: number) => stoppedDay === dateKey(now)
+
+// 听写一段：Flash-Lite 先，太忙就换（generate 会换）；出错直接往上丢（GeminiError，交给 nextStep）。
+// 被挡下（例如背景音乐被当成歌词，RECITATION）、回来的看不懂：也当成出错，不能存成「这段好了」
 export async function transcribeSeg(key: string, videoId: string, seg: number, duration: number): Promise<Line[]> {
   const { json } = await generate(key, rankModels(await modelsFor(key), 'lite'), transcribeBody(videoId, seg, duration))
-  const text = (json.candidates?.[0]?.content?.parts ?? []).map((p: { text?: string }) => p.text ?? '').join('')
-  return parseLines(text, seg)
+  const c = json.candidates?.[0]
+  const text = (c?.content?.parts ?? []).map((p: { text?: string }) => p.text ?? '').join('')
+  const lines = c && (c.finishReason ?? 'STOP') === 'STOP' ? parseLines(text, seg) : null
+  if (!lines) throw new GeminiError('听写失败（没有结果）', 500)
+  return lines
 }

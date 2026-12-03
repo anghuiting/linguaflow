@@ -126,11 +126,11 @@ function GeminiSetup() {
   }
   return (
     <div className={glass + ' divide-y divide-white/70'}>
-      <Row title="AI (Gemini)" hint="读新闻时用来「翻译这段」，以后练口语也会用到。免费。">
+      <Row title="AI (Gemini)" hint="读新闻时「翻译这段」、看影片时的 AI 字幕都用它，以后练口语也会用到。免费。">
         {ai?.key ? (
           <div className="flex items-center gap-2">
             <p className="flex-1 text-sm">已设定 · {ai.model}</p>
-            <button className="rounded-full bg-pink-soft px-3.5 py-1.5 text-sm text-bad active:opacity-60" onClick={() => confirm('删掉 Gemini 钥匙？「翻译这段」会先不能用。') && saveAi({})}>
+            <button className="rounded-full bg-pink-soft px-3.5 py-1.5 text-sm text-bad active:opacity-60" onClick={() => confirm('删掉 Gemini 钥匙？「翻译这段」和 AI 字幕会先不能用。') && saveAi({})}>
               Remove
             </button>
           </div>

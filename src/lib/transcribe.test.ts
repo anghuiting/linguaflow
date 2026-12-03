@@ -1,10 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { clipFor, lineAt, mergeLines, nextStep, parseLines, PROMPT, segmentRange, segsToFetch, transcribeBody, transcribeSeg } from './transcribe'
+import { GeminiError } from './gemini'
+import { clipFor, failureAction, isStoppedToday, lineAt, markStoppedToday, mergeLines, nextStep, parseLines, PROMPT, segmentRange, segsToFetch, transcribeBody, transcribeSeg } from './transcribe'
 
 describe('segmentRange', () => {
   it('最后一段到影片结尾；长度不知道就整整 3 分钟', () => {
     expect(segmentRange(5, 991)).toEqual([900, 991])
     expect(segmentRange(0, 0)).toEqual([0, 180])
+    // 不要超过影片真的长度（991.4 秒的影片最后一段到 991）
+    expect(segmentRange(5, 991.4)).toEqual([900, 991])
   })
 })
 
@@ -59,13 +62,21 @@ describe('parseLines', () => {
   it('H:MM:SS、数字的 t', () => {
     expect(parseLines('[{"t":"1:02:03","text":"late"}]', 20)).toEqual([{ t: 3723, text: 'late' }])
     expect(parseLines('[{"t":65,"text":"n"}]', 0)).toEqual([{ t: 65, text: 'n' }])
+    expect(parseLines('[{"t":"03:10.5","text":"half"},{"t":"200","text":"plain"}]', 1)).toEqual([
+      { t: 190.5, text: 'half' },
+      { t: 200, text: 'plain' },
+    ])
   })
   it('空文字拿掉、没排好的排好、坏掉的 JSON 回空', () => {
     expect(parseLines('[{"t":"0:09","text":"b"},{"t":"0:04","text":"  "},{"t":"0:02","text":"a"}]', 0)).toEqual([
       { t: 2, text: 'a' },
       { t: 9, text: 'b' },
     ])
-    expect(parseLines('oops', 0)).toEqual([])
+  })
+  it('真的没人说话 → 空的；坏掉的 JSON、全部跑到这段以外 → null（不能当成听写好了）', () => {
+    expect(parseLines('[]', 3)).toEqual([])
+    expect(parseLines('oops', 0)).toBeNull()
+    expect(parseLines('[{"t":"09:00","text":"stray"}]', 1)).toBeNull()
   })
 })
 
@@ -135,3 +146,45 @@ describe('transcribeSeg', () => {
     expect(asked).toEqual(['gemini-3.5-flash-lite'])
   })
 })
+
+describe('transcribeSeg 拿不到结果', () => {
+  afterEach(() => vi.unstubAllGlobals())
+  const models = { models: [{ name: 'models/gemini-3.5-flash-lite', supportedGenerationMethods: ['generateContent'] }] }
+  function answer(candidate: object) {
+    vi.stubGlobal('fetch', async (url: string) => Response.json(url.includes('/models?') ? models : { candidates: [candidate] }))
+  }
+  it('被挡下（RECITATION、SAFETY）→ 丢错，不当成听写好了', async () => {
+    answer({ finishReason: 'RECITATION' })
+    const e = await transcribeSeg('test-key-blocked', 'abc', 1, 991).catch((x) => x)
+    expect(e).toBeInstanceOf(GeminiError)
+    expect(e.status).toBe(500)
+  })
+  it('回来的不是 JSON → 丢错', async () => {
+    answer({ finishReason: 'STOP', content: { parts: [{ text: 'Sorry, I cannot' }] } })
+    await expect(transcribeSeg('test-key-garbled', 'abc', 1, 991)).rejects.toBeInstanceOf(GeminiError)
+  })
+  it('真的没人说话 → 空的一段（会记成听写好了）', async () => {
+    answer({ finishReason: 'STOP', content: { parts: [{ text: '[]' }] } })
+    expect(await transcribeSeg('test-key-silent', 'abc', 1, 991)).toEqual([])
+  })
+})
+
+describe('failureAction', () => {
+  it('同一段失败 3 次跳过这段；连续失败 6 次这支影片不听写了', () => {
+    expect(failureAction(1, 1)).toBe('retry')
+    expect(failureAction(2, 2)).toBe('retry')
+    expect(failureAction(3, 3)).toBe('skip')
+    expect(failureAction(1, 6)).toBe('giveUp')
+  })
+})
+
+describe('今天的额度用完了', () => {
+  it('记下之后今天都算停了，明天就恢复', () => {
+    const t = new Date(2026, 11, 3, 10).getTime()
+    expect(isStoppedToday(t)).toBe(false)
+    markStoppedToday(t)
+    expect(isStoppedToday(t + 3600_000)).toBe(true)
+    expect(isStoppedToday(t + 86_400_000)).toBe(false)
+  })
+})
+

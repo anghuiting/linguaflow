@@ -53,12 +53,18 @@ export class GeminiError extends Error {
   }
 }
 
+// 2 分钟没回应就放弃（网路卡住时不会一直等，后面的事才能继续）
+const TIMEOUT = 120_000
 async function call(path: string, key: string, init?: RequestInit) {
   let r: Response
+  const stop = new AbortController()
+  const timer = setTimeout(() => stop.abort(), TIMEOUT)
   try {
-    r = await fetch(`${API}/${path}`, { ...init, headers: { 'content-type': 'application/json', 'x-goog-api-key': key, ...init?.headers } })
+    r = await fetch(`${API}/${path}`, { ...init, signal: stop.signal, headers: { 'content-type': 'application/json', 'x-goog-api-key': key, ...init?.headers } })
   } catch {
-    throw new GeminiError(geminiError(0, ''), 0)
+    throw stop.signal.aborted ? new GeminiError(geminiError(504, ''), 504) : new GeminiError(geminiError(0, ''), 0)
+  } finally {
+    clearTimeout(timer)
   }
   const body = await r.text()
   if (!r.ok) throw new GeminiError(geminiError(r.status, body), r.status)

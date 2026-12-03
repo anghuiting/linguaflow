@@ -81,3 +81,20 @@ describe('geminiError 的其他情况', () => {
     expect(geminiError(500, 'x', '听写')).toBe('听写失败（错误 500）')
   })
 })
+
+describe('等太久', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+  })
+  it('2 分钟没回应就放弃（不会一直卡着）', async () => {
+    vi.useFakeTimers()
+    vi.stubGlobal('fetch', (_url: string, init: RequestInit) => new Promise((_ok, fail) => init.signal?.addEventListener('abort', () => fail(new DOMException('aborted', 'AbortError')))))
+    const p = generate('k', ['a'], {}).catch((x) => x)
+    await vi.advanceTimersByTimeAsync(120_000)
+    const e = await p
+    expect(e).toBeInstanceOf(GeminiError)
+    expect(e.status).toBe(504)
+  })
+})
+

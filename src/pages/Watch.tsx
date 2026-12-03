@@ -69,7 +69,7 @@ export default function Watch({ open: initial }: { open?: WatchOpen }) {
             <IconSearch className="size-5" />
           </button>
         </div>
-        {!yt?.key && !state.err && <p className="px-1 text-xs text-muted">在 YouTube App 按「分享 → 复制连结」，贴到这里。</p>}
+        {!yt?.key && !state.err && <p className="px-1 text-xs text-muted">在 YouTube App 按「分享 → 复制连结」，贴到这里。想在这里直接搜索，去 Me 设定 YouTube 钥匙。</p>}
         {state.busy && <p className="px-1 text-sm text-muted">搜索中…</p>}
         {state.err && <p className="px-1 text-sm text-bad">{state.err}</p>}
       </form>
