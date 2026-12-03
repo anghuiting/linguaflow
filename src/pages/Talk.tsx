@@ -1,7 +1,8 @@
-import { useEffect, useState, type ReactNode } from 'react'
-import { IconCheck, IconSpeaker } from '../icons'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { IconCheck, IconSpeak, IconSpeaker } from '../icons'
 import { aiCheck, aiDownNote, askAiText, CATEGORY_ZH, LtError, ltCheck, type Fix } from '../lib/check'
 import type { Level } from '../lib/levels'
+import { appendHeard, canListen, listen } from '../lib/listen'
 import { speak } from '../lib/speech'
 import { resultOf, startTalk, talkStep, type Mode, type QResult, type TalkEvent } from '../lib/talk'
 import { useAi } from '../store/ai'
@@ -9,8 +10,10 @@ import { useSettings } from '../store/settings'
 import { btnGhost, btnPrimary, englishInput, field, glass, submitsOnEnter } from '../ui'
 
 const NO_KEY = 'AI 检查暂时不能用（没有 Gemini 钥匙），这一关剩下的题改用语法检查和参考答案'
+const CAN_LISTEN = canListen()
+const SAY = CAN_LISTEN ? '打或说' : '打'
 
-// 对话的一题：外教问（会朗读）→ 她打字回答 → 检查 → 有错一定要改对。流程在 lib/talk，这里只照 step 显示
+// 对话的一题：外教问（会朗读）→ 她打字或说 → 检查 → 有错一定要改对。流程在 lib/talk，这里只照 step 显示
 // note：前面的题 AI 已经不能用的原因
 export default function Talk({ level, q, mode, note, onNext }: { level: Level; q: number; mode: Mode; note?: string; onNext: (r: QResult, mode: Mode, note?: string) => void }) {
   const question = level.questions[q]
@@ -20,6 +23,9 @@ export default function Talk({ level, q, mode, note, onNext }: { level: Level; q
   const [input, setInput] = useState('')
   const [zh, setZh] = useState(false)
   const [copied, setCopied] = useState<'ok' | 'fail' | null>(null)
+  const mic = useRef<ReturnType<typeof listen>>(null)
+  const [listening, setListening] = useState(false)
+  const [micNote, setMicNote] = useState<string | null>(null)
   const dispatch = (e: TalkEvent) => setT((x) => talkStep(x, e))
 
   useEffect(() => speak(question.en, accent), []) // eslint-disable-line react-hooks/exhaustive-deps
@@ -51,8 +57,43 @@ export default function Talk({ level, q, mode, note, onNext }: { level: Level; q
     }
   }, [t.step, t.mode, t.text]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  // 按一下开始听，说的字接在框里已经有的后面（不自动送出：听错的字她先改）；在听的时候再按一下就停
+  function toggleMic() {
+    const m = mic.current
+    if (m) {
+      m.stop()
+      // 有的手机停了不回报：2 秒后还没停就不等了，免得框一直锁着
+      setTimeout(() => mic.current === m && stopMic(), 2000)
+      return
+    }
+    const before = input
+    let heard = false
+    setMicNote(null)
+    mic.current = listen(
+      (text) => {
+        heard = true
+        setInput(appendHeard(before, text))
+      },
+      (note) => {
+        mic.current = null
+        setListening(false)
+        setMicNote(note ?? (heard ? '听错的字可以先改一改，再按 Send' : null))
+      },
+    )
+    if (mic.current) setListening(true)
+    else setMicNote('语音转文字开不了，先打字')
+  }
+
+  function stopMic() {
+    mic.current?.abort()
+    mic.current = null
+    setListening(false)
+    setMicNote(null)
+  }
+
   function send() {
     if (!input.trim() || t.step === 'check') return
+    stopMic()
     const next = talkStep(t, { type: 'submit', text: input })
     setT(next)
     // 照着打不一样、太短要重答：留着她打的字，改一改就好
@@ -70,6 +111,13 @@ export default function Talk({ level, q, mode, note, onNext }: { level: Level; q
 
   const downNote = t.downNote ?? note
   const typing = t.step === 'answer' || t.step === 'fix' || t.step === 'copy' || t.step === 'check' || (t.step === 'pick' && !!t.chosen)
+
+  // 不用打字了（按了我觉得没错）就别再听；换题、离开也停
+  useEffect(() => {
+    if (!typing) stopMic()
+  }, [typing]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => mic.current?.abort(), [])
+
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2 px-1">
@@ -100,7 +148,7 @@ export default function Talk({ level, q, mode, note, onNext }: { level: Level; q
             <>
               <Line label="Correct" text={t.corrected ?? ''} accent={accent} />
               {t.natural && <Line label="More natural" text={t.natural} accent={accent} />}
-              <p className="text-sm text-muted">重新打一遍（照正确的、照地道的、自己改都可以）</p>
+              <p className="text-sm text-muted">重新{SAY}一遍（照正确的、照地道的、自己改都可以）</p>
               <button className={btnGhost + ' w-full text-sm'} onClick={() => dispatch({ type: 'doubt' })}>
                 我觉得没错
               </button>
@@ -113,7 +161,7 @@ export default function Talk({ level, q, mode, note, onNext }: { level: Level; q
 
       {t.step === 'copy' && (
         <div className={glass + ' space-y-2 p-4'}>
-          <p className="text-sm text-muted">改了两次还不对。照着打一遍：</p>
+          <p className="text-sm text-muted">改了两次还不对。照着{SAY}一遍：</p>
           <Line text={t.corrected ?? ''} accent={accent} big />
         </div>
       )}
@@ -121,7 +169,7 @@ export default function Talk({ level, q, mode, note, onNext }: { level: Level; q
       {t.step === 'pick' && (
         <div className={glass + ' space-y-2 p-4'}>
           {t.mode === 'plain' && t.misses === 0 && !t.redone && !t.note && <p className="text-xs text-muted">语法检查没抓到错，这题算第一次就答对（它不是 AI，抓不到所有的错，所以再照参考答案练一句）</p>}
-          <p className="text-sm text-muted">挑一句照着打一遍</p>
+          <p className="text-sm text-muted">挑一句照着{SAY}一遍</p>
           {question.answers.map((a) => (
             <div key={a} className="flex items-center gap-2">
               <button onClick={() => dispatch({ type: 'choose', answer: a })} className={`flex-1 rounded-2xl px-4 py-3 text-left text-sm active:opacity-60 ${t.chosen === a ? 'bg-blk text-on-blk' : 'bg-paper'}`}>
@@ -140,8 +188,9 @@ export default function Talk({ level, q, mode, note, onNext }: { level: Level; q
           <textarea
             className={field + ' min-h-24 resize-none'}
             rows={3}
-            placeholder={t.step === 'copy' || t.step === 'pick' ? 'Type the sentence above' : 'Type your answer in English'}
+            placeholder={(CAN_LISTEN ? 'Type or say ' : 'Type ') + (t.step === 'copy' || t.step === 'pick' ? 'the sentence above' : 'your answer in English')}
             value={input}
+            readOnly={listening}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={(e) => {
               if (submitsOnEnter(e) && !e.shiftKey) {
@@ -153,9 +202,22 @@ export default function Talk({ level, q, mode, note, onNext }: { level: Level; q
             aria-label="Your answer"
             {...englishInput}
           />
-          <button className={btnPrimary + ' w-full'} onClick={send} disabled={!input.trim() || t.step === 'check'}>
-            {t.step === 'check' ? 'Checking…' : 'Send'}
-          </button>
+          <div className="flex gap-2">
+            {CAN_LISTEN && (
+              <button
+                onClick={toggleMic}
+                disabled={t.step === 'check'}
+                aria-label={listening ? 'Stop listening' : 'Say it'}
+                className={`flex size-12 shrink-0 items-center justify-center rounded-2xl active:opacity-60 disabled:opacity-40 ${listening ? 'animate-pulse bg-blk text-on-blk' : 'bg-lav-soft text-lav-deep'}`}
+              >
+                <IconSpeak className="size-6" />
+              </button>
+            )}
+            <button className={btnPrimary + ' flex-1'} onClick={send} disabled={!input.trim() || t.step === 'check'}>
+              {t.step === 'check' ? 'Checking…' : 'Send'}
+            </button>
+          </div>
+          {listening ? <p className="px-1 text-xs text-muted">在听…说完会自己停，也可以再按一下麦克风</p> : micNote && <p className="px-1 text-xs text-muted">{micNote}</p>}
         </div>
       )}
 

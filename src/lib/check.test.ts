@@ -29,6 +29,21 @@ describe('sameSentence', () => {
     expect(sameSentence('He go there', 'He goes there')).toBe(false)
     expect(sameSentence('I went', 'I have went')).toBe(false)
   })
+  it('用说的：数字（3 = three、25 = twenty-five）、20% = twenty percent、$3 = three dollars、7:00 = seven、OK = okay', () => {
+    expect(sameSentence("Just a carry-on I'm only staying for 3 days", "Just a carry-on. I'm only staying for three days.")).toBe(true)
+    expect(sameSentence("I'm planning to check out around 10", "I'm planning to check out around ten.")).toBe(true)
+    expect(sameSentence('I have 1 bag to check', 'I have one bag to check.')).toBe(true)
+    expect(sameSentence('It costs 25 dollars', 'It costs twenty-five dollars.')).toBe(true)
+    expect(sameSentence('We left a 20% tip', 'We left a twenty percent tip.')).toBe(true)
+    expect(sameSentence('The fare is about $3', 'The fare is about three dollars.')).toBe(true)
+    expect(sameSentence('Can I have a wake-up call at 7:00 tomorrow', 'Can I have a wake-up call at seven tomorrow?')).toBe(true)
+    expect(sameSentence('OK sounds good', 'Okay, sounds good.')).toBe(true)
+  })
+  it('数字不一样还是不算；someone、often 里的 one、ten 不动', () => {
+    expect(sameSentence('I stayed for 3 days', 'I stayed for four days')).toBe(false)
+    expect(sameSentence('I often ask someone', 'I often ask someone.')).toBe(true)
+    expect(sameSentence('I often ask some 1', 'I often ask someone')).toBe(false)
+  })
 })
 
 describe('enoughWords', () => {

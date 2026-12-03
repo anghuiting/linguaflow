@@ -28,15 +28,29 @@ const EXPAND: [RegExp, string][] = [
   [/'d\b/g, " 'd"],
   [new RegExp(`\\b(${PRON}|that|there|what|who|where|here)'s\\b`, 'g'), "$1 's"],
 ]
+const ONES = 'zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen'.split(' ')
+const TENS = 'twenty thirty forty fifty sixty seventy eighty ninety'.split(' ')
+const TENS_ONES = new RegExp(`\\b(${TENS.join('|')})[ -](${ONES.slice(1, 10).join('|')})\\b`, 'g')
+const TENS_ONLY = new RegExp(`\\b(${TENS.join('|')})\\b`, 'g')
+const ONES_ONLY = new RegExp(`\\b(${ONES.join('|')})\\b`, 'g')
+const tens = (t: string) => (TENS.indexOf(t) + 2) * 10
+// 用说的会变成数字和符号（three → 3、20%、$3、7:00），写好的句子是字：两边都换成数字再比
+const spoken = (s: string) =>
+  normalize(s.replace(/\$(\d+)/g, '$1 dollars').replace(/(\d)\s*%/g, '$1 percent'))
+    .replace(TENS_ONES, (_, t: string, o: string) => String(tens(t) + ONES.indexOf(o)))
+    .replace(TENS_ONLY, (t) => String(tens(t)))
+    .replace(ONES_ONLY, (w) => String(ONES.indexOf(w)))
+    .replace(/\b(\d{1,2}):00\b/g, '$1')
+    .replace(/\bok\b/g, 'okay')
 const words = (s: string) =>
-  EXPAND.reduce((t, [re, to]) => t.replace(re, to), normalize(s).replace(/[^\p{L}\p{N}']+/gu, ' '))
+  EXPAND.reduce((t, [re, to]) => t.replace(re, to), spoken(s).replace(/[^\p{L}\p{N}']+/gu, ' '))
     .trim()
     .split(/\s+/)
     .filter(Boolean)
 const EITHER: Record<string, string[]> = { "'d": ['would', 'had'], "'s": ['is', 'has'] }
 const sameWord = (a: string, b: string) => a === b || !!EITHER[a]?.includes(b) || !!EITHER[b]?.includes(a)
 
-// 照着打：大小写、标点、缩写、弯引号都不管，其他要一模一样（I would 和 I had 不一样：她最弱的就是这个）
+// 照着打（或说）：大小写、标点、缩写、弯引号、数字写法都不管，其他要一模一样（I would 和 I had 不一样：她最弱的就是这个）
 export function sameSentence(typed: string, target: string): boolean {
   const a = words(typed)
   const b = words(target)
