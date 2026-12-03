@@ -12,25 +12,50 @@ function seconds(t: string | null): number | undefined {
   return Number(m[1] ?? 0) * 3600 + Number(m[2] ?? 0) * 60 + Number(m[3] ?? 0)
 }
 
-// 贴进来的 YouTube 连结 → 影片 id（和从第几秒开始）；不是影片连结就 null（拿去当搜索字）
-export function videoIdOf(input: string): { id: string; t?: number } | null {
-  const s = input.trim()
-  if (!s || /\s/.test(s)) return null
-  let u: URL
-  try {
-    u = new URL(/^https?:\/\//i.test(s) ? s : `https://${s}`)
-  } catch {
-    return null
+// 贴进来的文字里的 YouTube 连结（可能前后夹着标题等文字）
+function youtubeUrls(input: string): URL[] {
+  const out: URL[] = []
+  for (const w of input.trim().split(/\s+/)) {
+    try {
+      const u = new URL(/^https?:\/\//i.test(w) ? w : `https://${w}`)
+      const host = u.hostname.toLowerCase()
+      if (host === 'youtu.be' || HOSTS.includes(host)) out.push(u)
+    } catch {
+      // 不是连结
+    }
   }
-  const host = u.hostname.toLowerCase()
+  return out
+}
+
+function videoOf(u: URL): { id: string; t?: number } | null {
   const path = u.pathname.split('/').filter(Boolean)
-  let id: string | undefined
-  if (host === 'youtu.be') id = path[0]
-  else if (HOSTS.includes(host)) id = path[0] === 'watch' ? (u.searchParams.get('v') ?? undefined) : ['shorts', 'live', 'embed'].includes(path[0]) ? path[1] : undefined
+  const id = u.hostname.toLowerCase() === 'youtu.be' ? path[0] : path[0] === 'watch' ? (u.searchParams.get('v') ?? undefined) : ['shorts', 'live', 'embed'].includes(path[0]) ? path[1] : undefined
   if (!id || !ID.test(id)) return null
   const t = seconds(u.searchParams.get('t') ?? u.searchParams.get('start'))
   return t === undefined ? { id } : { id, t }
 }
+
+// 贴进来的 YouTube 连结 → 影片 id（和从第几秒开始）；没有影片连结就 null（拿去当搜索字）
+export function videoIdOf(input: string): { id: string; t?: number } | null {
+  for (const u of youtubeUrls(input)) {
+    const v = videoOf(u)
+    if (v) return v
+  }
+  return null
+}
+
+// 是 YouTube 连结、但不是一支影片（播放清单、频道、首页）：告诉她怎么拿影片连结；其他情况 null
+export function linkProblem(input: string): string | null {
+  if (videoIdOf(input)) return null
+  const u = youtubeUrls(input)[0]
+  if (!u) return null
+  const first = u.pathname.split('/').filter(Boolean)[0] ?? ''
+  const what = first === 'playlist' ? '这是播放清单的连结' : first.startsWith('@') || ['channel', 'c', 'user'].includes(first) ? '这是频道的连结' : '这个 YouTube 连结'
+  return `${what}，不是一支影片。打开一支影片，按「分享 → 复制连结」，再贴到这里。`
+}
+
+// 这些错误换个时间也播不了（连结不对、影片没了、不让嵌入）
+export const unplayable = (code: number) => [2, 100, 101, 150].includes(code)
 
 // 'PT1H2M3S' → 3723；看不懂 → 0
 export function isoSeconds(iso: string): number {

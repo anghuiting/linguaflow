@@ -23,14 +23,16 @@ export function useAiSubs(o: { videoId: string; duration: number; pos: number; p
   latest.current = o
   const running = useRef(false)
   const waitUntil = useRef(0)
-  // 每段失败几次、跳过的段、连续失败几次（换一支影片就重来）
+  // 每段失败几次、跳过的段、连续失败几次、这次听写好的段（换一支影片就重来）
   const failures = useRef(new Map<number, number>())
   const skipped = useRef(new Set<number>())
   const streak = useRef(0)
+  const fetched = useRef(new Set<number>())
   useEffect(() => {
     failures.current = new Map()
     skipped.current = new Set()
     streak.current = 0
+    fetched.current = new Set()
   }, [o.videoId])
 
   useEffect(() => {
@@ -40,12 +42,13 @@ export function useAiSubs(o: { videoId: string; duration: number; pos: number; p
       // 字幕还在读（undefined）就先不听写，免得重听已经有的段
       if (running.current || Date.now() < waitUntil.current || c.subs === undefined || !(c.duration > 0) || !c.key) return
       if (isStoppedToday(Date.now())) return setStopped('today')
-      const seg = segsToFetch(c.pos, c.duration, [...(c.subs?.segs ?? []), ...skipped.current], c.playing)[0]
+      const seg = segsToFetch(c.pos, c.duration, [...(c.subs?.segs ?? []), ...skipped.current, ...fetched.current], c.playing)[0]
       if (seg === undefined) return
       running.current = true
       setBusy(true)
       transcribeSeg(c.key, c.videoId, seg, c.duration)
         .then((lines) => {
+          fetched.current.add(seg)
           saveSegment(c.videoId, seg, lines, latest.current.subs ?? null)
           streak.current = 0
           setNote(undefined)

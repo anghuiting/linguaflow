@@ -1,7 +1,7 @@
 import { useRef, useState, type FormEvent } from 'react'
 import { IconSearch, IconWatch } from '../icons'
 import { clock } from '../lib/videoList'
-import { searchVideos, thumbOf, videoIdOf, YoutubeError, type Hit } from '../lib/youtube'
+import { linkProblem, searchVideos, thumbOf, videoIdOf, YoutubeError, type Hit } from '../lib/youtube'
 import { useYoutube } from '../store/ai'
 import { useSyncStatus } from '../store/core'
 import { useVideos } from '../store/videos'
@@ -48,6 +48,8 @@ export default function Watch({ open: initial }: { open?: WatchOpen }) {
     if (!text || state.busy) return
     const v = videoIdOf(text)
     if (v) return play({ id: v.id, start: v.t ?? resumeFor(v.id) })
+    const bad = linkProblem(text)
+    if (bad) return setState({ err: bad })
     if (!yt?.key) return setState({ err: '这不是 YouTube 连结。想在这里搜索，去 Me 设定 YouTube 钥匙' })
     setState({ busy: true })
     try {

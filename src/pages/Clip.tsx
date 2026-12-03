@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { playerError } from '../lib/youtube'
 import { createPlayer, type YTPlayer } from '../lib/ytPlayer'
 import { useSyncStatus } from '../store/core'
 import type { Source } from '../types'
@@ -11,21 +12,30 @@ export function ClipButton({ s }: { s: Source }) {
   const player = useRef<YTPlayer | null>(null)
   const [shown, setShown] = useState(false)
   const [tapHint, setTapHint] = useState(false)
-  useEffect(() => () => player.current?.destroy(), [])
+  const [err, setErr] = useState<number | null>(null)
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
+  useEffect(
+    () => () => {
+      clearTimeout(timer.current)
+      player.current?.destroy()
+    },
+    [],
+  )
   if (s.type !== 'watch' || !s.videoId || s.sec === undefined || !online) return null
   const clip = { videoId: s.videoId, startSeconds: s.sec, endSeconds: s.end ?? s.sec + 7 }
 
   async function play() {
     setShown(true)
     try {
-      player.current ??= await createPlayer(host.current!, { videoId: clip.videoId, start: clip.startSeconds, captions: false })
+      player.current ??= await createPlayer(host.current!, { videoId: clip.videoId, start: clip.startSeconds, captions: false, onError: setErr })
     } catch {
       return setTapHint(false)
     }
     const p = player.current
     p.loadVideoById(clip)
     // 2.5 秒后还没开始（-1 还没播、5 准备好了）：让她自己点影片
-    setTimeout(() => {
+    clearTimeout(timer.current)
+    timer.current = setTimeout(() => {
       if ([-1, 5].includes(p.getPlayerState())) {
         p.cueVideoById(clip)
         setTapHint(true)
@@ -40,7 +50,7 @@ export function ClipButton({ s }: { s: Source }) {
         {s.title && <span className="truncate font-normal text-muted">— {s.title}</span>}
       </button>
       <div ref={host} className={shown ? 'mt-2 aspect-video w-full overflow-hidden rounded-2xl bg-blk [&>iframe]:size-full' : 'hidden'} />
-      {tapHint && <p className="mt-1 text-xs text-muted">点影片播放</p>}
+      {err !== null ? <p className="mt-1 text-xs text-bad">{playerError(err)}</p> : tapHint && <p className="mt-1 text-xs text-muted">点影片播放</p>}
     </div>
   )
 }

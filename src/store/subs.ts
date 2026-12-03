@@ -1,6 +1,6 @@
 import { doc, onSnapshot, setDoc } from 'firebase/firestore'
 import { useEffect, useState } from 'react'
-import { mergeLines, type Line } from '../lib/transcribe'
+import { mergeLines, subsOf, type Line } from '../lib/transcribe'
 import type { Subs } from '../types'
 import { col, track } from './core'
 
@@ -9,12 +9,11 @@ export function useSubs(videoId: string): Subs | null | undefined {
   const [subs, setSubs] = useState<Subs | null | undefined>(undefined)
   useEffect(() => {
     setSubs(undefined)
+    // 要 metadata 的变化：手机里没有时，服务器回「也没有」才会再通知一次
     return onSnapshot(
       doc(col('subs'), videoId),
-      (s) => {
-        const d = s.data() as Partial<Subs> | undefined
-        setSubs(d && Array.isArray(d.lines) && Array.isArray(d.segs) ? { lines: d.lines, segs: d.segs, updatedAt: d.updatedAt ?? 0 } : null)
-      },
+      { includeMetadataChanges: true },
+      (s) => setSubs(subsOf(s.data(), s.metadata.fromCache)),
       // 读不到（权限、坏掉）：当作还没有字幕，照样可以听写
       () => setSubs(null),
     )

@@ -1,4 +1,5 @@
 // AI 字幕：Gemini 听公开的 YouTube 影片，3 分钟一段写出带时间的字幕（2026-12-03 试验过的做法，见设计文件 8.4）
+import type { Subs } from '../types'
 import { dateKey } from './days'
 import { GeminiError, generate, modelsFor, rankModels } from './gemini'
 
@@ -66,18 +67,29 @@ export function parseLines(text: string, seg: number): Line[] | null {
 }
 
 const plain = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}\s']/gu, '').replace(/\s+/g, ' ').trim()
+const words = (s: string) => (s ? s.split(' ').length : 0)
 
-// 新的一段合进已有的：两段交界常常同一句出现两次（时间差 2 秒内、文字一样或互相包含）→ 不要重复
+// 一样的句子：文字一样，或短的那句（至少 3 个字）包在长的里面。So、Okay 这种短句、只有符号（♪）的行不算包含
+function sameLine(a: string, b: string): boolean {
+  const p = plain(a)
+  const q = plain(b)
+  if (!p || !q) return a.trim() === b.trim()
+  if (p === q) return true
+  const [short, long] = p.length < q.length ? [p, q] : [q, p]
+  return words(short) >= 3 && long.includes(short)
+}
+
+// 新的一段合进已有的：两段交界常常同一句出现两次（时间差 2 秒内）→ 不要重复
 export function mergeLines(have: Line[], add: Line[]): Line[] {
-  const keep = add.filter((a) => {
-    const p = plain(a.text)
-    return !have.some((h) => {
-      if (Math.abs(h.t - a.t) > 2) return false
-      const q = plain(h.text)
-      return p === q || p.includes(q) || q.includes(p)
-    })
-  })
+  const keep = add.filter((a) => !have.some((h) => Math.abs(h.t - a.t) <= 2 && sameLine(a.text, h.text)))
   return [...have, ...keep].sort((a, b) => a.t - b.t)
+}
+
+// 字幕文档 → 字幕。手机里没有、服务器也还没回（fromCache）：undefined，等服务器说有没有，免得重听已经有的段
+export function subsOf(d: unknown, fromCache: boolean): Subs | null | undefined {
+  if (d === undefined) return fromCache ? undefined : null
+  const x = d as Partial<Subs>
+  return Array.isArray(x.lines) && Array.isArray(x.segs) ? { lines: x.lines, segs: x.segs, updatedAt: x.updatedAt ?? 0 } : null
 }
 
 // 现在播到哪一行（-1：第一行还没开始）

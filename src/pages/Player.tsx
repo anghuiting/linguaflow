@@ -3,14 +3,14 @@ import { IconBack } from '../icons'
 import { isStoppedToday, lineAt } from '../lib/transcribe'
 import { clock } from '../lib/videoList'
 import { CAPTURE_REASON, validCapture } from '../lib/vocab'
-import { playerError } from '../lib/youtube'
+import { playerError, unplayable } from '../lib/youtube'
 import { createPlayer, hideCaptions, showCaptions, type YTPlayer } from '../lib/ytPlayer'
 import { useAi } from '../store/ai'
 import { useSyncStatus } from '../store/core'
 import { useStudyTimer } from '../store/days'
 import { useSettings, useSettingsReady } from '../store/settings'
 import { useSubs } from '../store/subs'
-import { savePos, touchVideo } from '../store/videos'
+import { forgetVideo, savePos, touchVideo } from '../store/videos'
 import { btnPrimary, chip, englishInput, field, Sheet } from '../ui'
 import AiSubs from './AiSubs'
 import { openWord } from './WordSheet'
@@ -71,10 +71,19 @@ export default function Player({ id, start, onBack }: { id: string; start?: numb
   const [captionsMode, setCaptionsMode] = useState(true)
   const [startOnline] = useState(online)
   const lastSaved = useRef(start ?? 0)
+  // 播不了（连结不对、删掉了、不让嵌入）：从「看过的影片」拿掉，之后也不再存
+  const failed = useRef(false)
+  const onError = (code: number) => {
+    setErr(code)
+    if (!unplayable(code)) return
+    failed.current = true
+    forgetVideo(id)
+  }
   useStudyTimer(true, playing)
 
   // 存看到哪里（暂停、离开、在播时每 15 秒）
   const saveNow = (p: YTPlayer) => {
+    if (failed.current) return
     const now = p.getCurrentTime()
     if (Math.abs(now - lastSaved.current) < 1) return
     savePos(id, now)
@@ -89,7 +98,7 @@ export default function Player({ id, start, onBack }: { id: string; start?: numb
     let p: YTPlayer | null = null
     // 今天的听写额度已经用完：直接用 YouTube 字幕
     const captions = !aiOn || isStoppedToday(Date.now())
-    createPlayer(host.current, { videoId: id, start, captions, onState: (s) => s === 2 && p && saveNow(p), onError: setErr })
+    createPlayer(host.current, { videoId: id, start, captions, onState: (s) => s === 2 && p && saveNow(p), onError })
       .then((x) => {
         p = x
         if (!alive) return x.destroy()
@@ -99,7 +108,7 @@ export default function Player({ id, start, onBack }: { id: string; start?: numb
         const d = x.getVideoData()
         const v = { title: d.title || 'YouTube video', channel: d.author ?? '', duration: x.getDuration() }
         setInfo(v)
-        touchVideo({ id, ...v, pos: start ?? 0 })
+        if (!failed.current) touchVideo({ id, ...v, pos: start ?? 0 })
       })
       .catch(() => setErr(-1))
     return () => {
@@ -121,6 +130,7 @@ export default function Player({ id, start, onBack }: { id: string; start?: numb
       const on = p.getPlayerState() === 1
       setPos(now)
       setPlaying(on)
+      if (failed.current) return
       if (on && Math.abs(now - lastSaved.current) >= 15) {
         savePos(id, now)
         lastSaved.current = now

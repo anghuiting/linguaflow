@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { isoSeconds, playerError, searchVideos, videoIdOf, youtubeError } from './youtube'
+import { isoSeconds, linkProblem, playerError, searchVideos, unplayable, videoIdOf, youtubeError } from './youtube'
 
 const ID = '4i4TqW9LR2Q'
 
@@ -25,11 +25,44 @@ describe('videoIdOf', () => {
     expect(videoIdOf('https://www.youtube.com/live/4i4TqW9LR2Q?feature=share')).toEqual({ id: ID })
     expect(videoIdOf('youtube.com/watch?v=4i4TqW9LR2Q')).toEqual({ id: ID })
   })
+  it('一段文字里夹着连结（标题 + 连结）', () => {
+    expect(videoIdOf('My morning routine 🌞 https://youtu.be/4i4TqW9LR2Q?si=abc')).toEqual({ id: ID })
+    expect(videoIdOf('看这个 youtube.com/watch?v=4i4TqW9LR2Q&t=30 好好笑')).toEqual({ id: ID, t: 30 })
+  })
   it('播放清单、别的网站、一般文字、单独的 id 都不是', () => {
     expect(videoIdOf('https://www.youtube.com/playlist?list=PL1')).toBeNull()
     expect(videoIdOf('https://vimeo.com/123')).toBeNull()
     expect(videoIdOf('morning routine vlog')).toBeNull()
     expect(videoIdOf(ID)).toBeNull()
+  })
+})
+
+describe('linkProblem', () => {
+  it('播放清单', () => {
+    expect(linkProblem('https://www.youtube.com/playlist?list=PL1')).toMatch(/播放清单/)
+  })
+  it('频道', () => {
+    expect(linkProblem('https://www.youtube.com/@TED')).toMatch(/频道/)
+    expect(linkProblem('youtube.com/channel/UC123')).toMatch(/频道/)
+  })
+  it('YouTube 首页、搜索页', () => {
+    expect(linkProblem('https://m.youtube.com/results?search_query=vlog')).toMatch(/不是一支影片/)
+  })
+  it('文字里夹着播放清单连结', () => {
+    expect(linkProblem('my list https://www.youtube.com/playlist?list=PL1')).toMatch(/播放清单/)
+  })
+  it('影片连结、一般文字、别的网站：没问题（null）', () => {
+    expect(linkProblem('https://youtu.be/4i4TqW9LR2Q')).toBeNull()
+    expect(linkProblem('morning routine vlog')).toBeNull()
+    expect(linkProblem('https://vimeo.com/123')).toBeNull()
+  })
+})
+
+describe('unplayable', () => {
+  it('连结不对、找不到、不让嵌入：播不了；其他错误不算', () => {
+    for (const c of [2, 100, 101, 150]) expect(unplayable(c)).toBe(true)
+    expect(unplayable(5)).toBe(false)
+    expect(unplayable(-1)).toBe(false)
   })
 })
 

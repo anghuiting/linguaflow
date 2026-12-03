@@ -1,4 +1,4 @@
-import { doc, limit, onSnapshot, orderBy, query, setDoc } from 'firebase/firestore'
+import { deleteDoc, doc, limit, onSnapshot, orderBy, query, setDoc } from 'firebase/firestore'
 import type { Video } from '../types'
 import { col, shared, track, useShared, writeFields } from './core'
 
@@ -28,3 +28,5 @@ export const savePos = (id: string, pos: number) =>
     { path: ['pos'], value: pos },
     { path: ['updatedAt'], value: Date.now() },
   ])
+// 播不了的影片（连结不对、删掉了、不让嵌入）：不留在「看过的影片」
+export const forgetVideo = (id: string) => track(() => deleteDoc(ref(id)))

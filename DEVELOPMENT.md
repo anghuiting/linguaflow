@@ -56,6 +56,7 @@
 - CNN 没有 RSS，只抓首页连结（新的在前）；影片、直播、图集页跳过
 - log 只印数量（仓库公开）；本机用 `--dry --show` 看内容
 - 排程每次跑完会重新启用自己（公开仓库 60 天没动静会被停）
+- 2026-12-02 设好钥匙、手动跑成功后，GitHub 当天 Actions 出过严重故障，之后排程一次都没跑（20 小时）；2026-12-03 把排程时间从 :17 改成 :41，让 GitHub 重新登记。再不跑就考虑外部定时触发
 
 ## 技术限制
 
@@ -71,7 +72,6 @@
 
 ## 下一步开发任务
 
-- 上线后带她建 YouTube 钥匙（Me 的步骤），在 iPhone 主画面试 Watch：贴连结、AI 字幕、点字存词、记一下、复习播原声
+- 在 iPhone 主画面试 Watch：贴连结、AI 字幕、点字存词、记一下、复习播原声；想在 App 里搜索再带她建 YouTube 钥匙（Me 的步骤）
 - 第 4 期 Speak 的计划（先在她手机上测语音输入、录音）
-
-- 她设好排程钥匙（Firebase Service account → `gh secret set FIREBASE_SERVICE_ACCOUNT`）后手动跑一次 `gh workflow run news.yml`
+- 上线后确认新闻排程有自己跑（`gh run list --workflow news.yml --event schedule`）

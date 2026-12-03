@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { GeminiError } from './gemini'
-import { clipFor, failureAction, isStoppedToday, lineAt, markStoppedToday, mergeLines, nextStep, parseLines, PROMPT, segmentRange, segsToFetch, transcribeBody, transcribeSeg } from './transcribe'
+import { clipFor, failureAction, isStoppedToday, lineAt, markStoppedToday, mergeLines, nextStep, parseLines, PROMPT, segmentRange, segsToFetch, subsOf, transcribeBody, transcribeSeg } from './transcribe'
 
 describe('segmentRange', () => {
   it('最后一段到影片结尾；长度不知道就整整 3 分钟', () => {
@@ -89,6 +89,18 @@ describe('mergeLines', () => {
       { t: 181, text: 'Next' },
     ]
     expect(mergeLines(have, add)).toEqual([...have, { t: 181, text: 'Next' }])
+  })
+  it('很短的一句（So、Okay）不会因为被长句包含就被当成重复', () => {
+    const have = [{ t: 180, text: 'So what do we do now?' }]
+    expect(mergeLines(have, [{ t: 181, text: 'So.' }])).toEqual([...have, { t: 181, text: 'So.' }])
+  })
+  it('只有符号的一行（♪）不会让旁边的句子被当成重复', () => {
+    const have = [{ t: 179, text: '♪' }]
+    const add = [
+      { t: 180, text: 'Hello everyone' },
+      { t: 180.5, text: '♪' },
+    ]
+    expect(mergeLines(have, add)).toEqual([...have, { t: 180, text: 'Hello everyone' }])
   })
   it('合进来以后按时间排', () => {
     expect(mergeLines([{ t: 200, text: 'b' }], [{ t: 10, text: 'a' }])).toEqual([
@@ -188,3 +200,19 @@ describe('今天的额度用完了', () => {
   })
 })
 
+
+describe('subsOf', () => {
+  it('手机里没有、服务器还没回：先等（undefined），不要当成没有字幕去重听', () => {
+    expect(subsOf(undefined, true)).toBeUndefined()
+  })
+  it('服务器说没有：null（可以开始听写）', () => {
+    expect(subsOf(undefined, false)).toBeNull()
+  })
+  it('有字幕（手机里存的也算）', () => {
+    const d = { lines: [{ t: 1, text: 'Hi' }], segs: [0], updatedAt: 5 }
+    expect(subsOf(d, true)).toEqual(d)
+  })
+  it('坏掉的文档：当作没有', () => {
+    expect(subsOf({ lines: 'x' }, false)).toBeNull()
+  })
+})
