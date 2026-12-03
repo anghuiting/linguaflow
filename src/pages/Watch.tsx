@@ -1,5 +1,6 @@
 import { useRef, useState, type FormEvent } from 'react'
 import { IconSearch, IconWatch } from '../icons'
+import { clock } from '../lib/videoList'
 import { searchVideos, thumbOf, videoIdOf, YoutubeError, type Hit } from '../lib/youtube'
 import { useYoutube } from '../store/ai'
 import { useSyncStatus } from '../store/core'
@@ -10,14 +11,6 @@ import Player from './Player'
 
 export type WatchOpen = { id: string; start?: number }
 
-// 秒 → 1:05 / 1:02:03
-export const clock = (sec: number) => {
-  const s = Math.max(0, Math.floor(sec))
-  const h = Math.floor(s / 3600)
-  const m = Math.floor((s % 3600) / 60)
-  const ss = String(s % 60).padStart(2, '0')
-  return h ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`
-}
 // 从上次看到的地方继续；快看完的从头
 const resumeAt = (v: Video) => (v.pos < v.duration - 10 ? v.pos : 0)
 
@@ -42,6 +35,11 @@ export default function Watch({ open: initial }: { open?: WatchOpen }) {
     requestAnimationFrame(() => scrollTo(0, 0))
   }
 
+  const resumeFor = (id: string) => {
+    const v = videos?.find((x) => x.id === id)
+    return v ? resumeAt(v) : undefined
+  }
+
   if (open) return <Player key={open.id} id={open.id} start={open.start} onBack={() => history.back()} />
 
   async function submit(e: FormEvent) {
@@ -49,7 +47,7 @@ export default function Watch({ open: initial }: { open?: WatchOpen }) {
     const text = q.trim()
     if (!text || state.busy) return
     const v = videoIdOf(text)
-    if (v) return play({ id: v.id, start: v.t })
+    if (v) return play({ id: v.id, start: v.t ?? resumeFor(v.id) })
     if (!yt?.key) return setState({ err: '这不是 YouTube 连结。想在这里搜索，去 Me 设定 YouTube 钥匙' })
     setState({ busy: true })
     try {
@@ -84,7 +82,7 @@ export default function Watch({ open: initial }: { open?: WatchOpen }) {
           ) : (
             <div className="space-y-2">
               {hits.map((h) => (
-                <Row key={h.id} thumb={h.thumb} title={h.title} sub={`${h.channel} · ${clock(h.seconds)}`} onClick={() => play({ id: h.id })} />
+                <Row key={h.id} thumb={h.thumb} title={h.title} sub={`${h.channel} · ${clock(h.seconds)}`} onClick={() => play({ id: h.id, start: resumeFor(h.id) })} />
               ))}
             </div>
           )}

@@ -7,6 +7,8 @@ import { isMastered, newSrs } from './srs'
 export const vocabId = (text: string) => encodeURIComponent(normalize(text))
 
 // 随手记打的字能不能存：要有英文字母、不能太长
+// validCapture 不通过时给她看的话
+export const CAPTURE_REASON = { 'not-english': '请输入英文', 'too-long': '太长了，最多 120 个字' } as const
 export function validCapture(text: string): 'ok' | 'empty' | 'not-english' | 'too-long' {
   const t = text.trim()
   if (!t) return 'empty'

@@ -1,12 +1,11 @@
 import { useState, type FormEvent } from 'react'
 import { IconSearch } from '../icons'
-import { validCapture } from '../lib/vocab'
+import { CAPTURE_REASON as REASON, validCapture } from '../lib/vocab'
 import { useVocab } from '../store/vocab'
 import { btnPrimary, englishInput, field, glass } from '../ui'
 import { openWord } from './WordSheet'
 
 // 随手记：在爱壹帆、B 站看剧时听到不会的，打进来查、存进单词库（可以写剧名和那句话）
-const REASON = { 'not-english': '请输入英文', 'too-long': '太长了，最多 120 个字' } as const
 
 export default function Capture() {
   const [text, setText] = useState('')
