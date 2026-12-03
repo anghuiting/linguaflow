@@ -79,7 +79,7 @@ export default function Talk({ level, q, mode, note, onNext }: { level: Level; q
         </div>
       </div>
 
-      {(t.step === 'check' || t.step === 'fix') && <Mine text={t.text} />}
+      {(t.step === 'check' || t.step === 'fix' || (t.step === 'pick' && !!t.text)) && <Mine text={t.text} />}
       {t.how && <p className="rounded-2xl bg-pink-soft px-4 py-3 text-sm">{t.how}</p>}
 
       {t.step === 'fix' && (

@@ -1,14 +1,13 @@
 import { useRef, useState } from 'react'
 import { IconBack, IconSpeaker } from '../icons'
 import { levelById, UNITS, type Level as LevelData, type Unit } from '../lib/levels'
-import { isUnlocked, nextLevel, unitDone, type SpeakProgress } from '../lib/speak'
+import { isUnlocked, nextLevel, starText, unitDone, type SpeakProgress } from '../lib/speak'
 import { speak } from '../lib/speech'
 import { useSettings } from '../store/settings'
 import { loadResume, useSpeak } from '../store/speak'
 import { glass, Loading, useBack } from '../ui'
+import Level from './Level'
 import { openWord } from './WordSheet'
-
-export const stars = (n: number) => '★'.repeat(n) + '☆'.repeat(3 - n)
 
 // Speak：口语闯关。一个单元一张卡，一关一行；下一关黑色、还没开的变淡。open：从 Home 点进来时直接打开那一关
 export default function Speak({ open: initial }: { open?: string }) {
@@ -31,7 +30,25 @@ export default function Speak({ open: initial }: { open?: string }) {
 
   if (!progress) return <Loading />
   const level = open ? levelById(open) : undefined
-  if (level && isUnlocked(level, progress)) return <LevelStub key={level.id} level={level} onBack={() => history.back()} />
+  if (level && isUnlocked(level, progress))
+    return (
+      <Level
+        key={level.id}
+        level={level}
+        onBack={() => history.back()}
+        // 下一关：直接打开；没有下一关回清单
+        onNext={(id) => {
+          if (!id) return history.back()
+          setOpen(id)
+          scrollTo(0, 0)
+        }}
+        onWords={() => {
+          setOpen(undefined)
+          setWords(UNITS.find((u) => u.n === level.unit)!)
+          scrollTo(0, 0)
+        }}
+      />
+    )
   if (words) return <UnitWords unit={words} onBack={() => history.back()} />
 
   const next = nextLevel(progress)
@@ -94,7 +111,7 @@ function LevelRow({ level, progress, next, resume, onOpen }: { level: LevelData;
           {resume && ' · 继续上次的进度'}
         </span>
       </span>
-      <span className={`shrink-0 text-sm tracking-wider ${next ? 'text-on-blk' : 'text-lav-deep'}`}>{open ? stars(best) : 'Locked'}</span>
+      <span className={`shrink-0 text-sm tracking-wider ${next ? 'text-on-blk' : 'text-lav-deep'}`}>{open ? starText(best) : 'Locked'}</span>
     </button>
   )
 }
@@ -133,18 +150,6 @@ function UnitWords({ unit, onBack }: { unit: Unit; onBack: () => void }) {
             </div>
           </div>
         ))}
-    </div>
-  )
-}
-
-// Task 8 换成真的关卡页
-function LevelStub({ level, onBack }: { level: LevelData; onBack: () => void }) {
-  return (
-    <div className="flex items-center gap-2">
-      <button onClick={onBack} aria-label="Back" className="flex size-9 shrink-0 items-center justify-center rounded-xl border border-glass-edge bg-glass active:opacity-60">
-        <IconBack className="size-5" />
-      </button>
-      <p className="text-sm font-semibold">{level.title}</p>
     </div>
   )
 }

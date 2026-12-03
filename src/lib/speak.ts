@@ -58,6 +58,8 @@ export function buildQuiz(level: Level, rand: () => number = Math.random): QuizI
 // 小考：对了拿掉，错了排到最后再考
 export const nextQueue = <T>(q: T[], right: boolean): T[] => (right ? q.slice(1) : [...q.slice(1), q[0]])
 
+export const starText = (n: number) => '★'.repeat(n) + '☆'.repeat(3 - n)
+
 // 星星：第一次就答对的比例。全对三星、≥ 70% 两星（过关）、其他一星
 export const starsFor = (first: number, total: number): 1 | 2 | 3 => (first >= total ? 3 : first / total >= 0.7 ? 2 : 1)
 
