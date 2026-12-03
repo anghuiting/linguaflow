@@ -11,6 +11,7 @@ import { logActivity, useStudyTimer } from '../store/days'
 import { useSettings, useSettingsReady } from '../store/settings'
 import { expressionFor, fillMeaning, introduceFromBooks, saveEntry, useKnown, useVocab, useVocabSynced } from '../store/vocab'
 import type { VocabEntry } from '../types'
+import { ClipButton } from './Clip'
 import { btnGhost, btnPrimary, EmptyState, englishInput, ErrorState, field, glass, Loading, submitsOnEnter } from '../ui'
 
 const MAX_CARDS = 60
@@ -172,6 +173,8 @@ function Speaker({ text, accent }: { text: string; accent: 'us' | 'uk' }) {
 
 // 词卡的内容（看整张卡、翻面后都用这个）
 function Details({ e, accent }: { e: VocabEntry; accent: 'us' | 'uk' }) {
+  // 从影片存的：可以播当时那几秒
+  const clip = e.sources.find((s) => s.type === 'watch' && s.videoId && s.sec !== undefined)
   return (
     <div className="space-y-3">
       {(e.zh.length > 0 || e.en.length > 0) && (
@@ -220,6 +223,7 @@ function Details({ e, accent }: { e: VocabEntry; accent: 'us' | 'uk' }) {
             {s.title && <p className="mt-0.5 text-xs text-muted">— {s.title}</p>}
           </button>
         ))}
+      {clip && <ClipButton s={clip} />}
     </div>
   )
 }

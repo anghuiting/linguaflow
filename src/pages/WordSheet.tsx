@@ -11,6 +11,7 @@ import { useSettings } from '../store/settings'
 import { addFromSource, expressionFor, fillMeaning, removeEntry, saveEntry, useVocab } from '../store/vocab'
 import type { Accent, Source, VocabEntry } from '../types'
 import { btnGhost, btnPrimary, chip, field, glass, Loading, Sheet } from '../ui'
+import { ClipButton } from './Clip'
 
 // 查词面板：任何页面都可以叫 openWord('arrived', 来源) 打开（Words、以后的 Read、Watch 都用这一个）
 // phrases：从文章点进来时，这个字前后可能组成的短语（figure out、give up），查得到的会显示成按钮
@@ -99,6 +100,8 @@ function WordSheet({ open, onClose, onLookup }: { open: Open; onClose: () => voi
   const dialogue = existing?.dialogue ?? x?.dialogue
   const similar = existing?.similar ?? x?.similar
   const dated = existing?.dated ?? x?.dated
+  // 单词库里从影片存的：可以播当时那几秒
+  const clip = existing?.sources.find((s) => s.type === 'watch' && s.videoId && s.sec !== undefined)
 
   // 以前没网时存的（没有意思）：这次查到了就补上
   useEffect(() => {
@@ -203,6 +206,8 @@ function WordSheet({ open, onClose, onLookup }: { open: Open; onClose: () => voi
             </button>
           ))}
           {open.source?.sentence && !examples.some((x) => x.en === open.source?.sentence) && <p className={glass + ' p-4 text-[15px]'}>{open.source.sentence}</p>}
+
+          {clip && <ClipButton s={clip} />}
 
           {existing && (
             <div className="flex items-center gap-2 text-sm text-muted">
