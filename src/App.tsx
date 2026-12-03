@@ -73,6 +73,10 @@ function Shell({ email }: { email: string }) {
           go('words')
           setWordsStart('review')
         }}
+        onWatch={(open) => {
+          go('watch')
+          setWatchOpen(open)
+        }}
         onRead={(id) => {
           go('read')
           setReadOpen(id)

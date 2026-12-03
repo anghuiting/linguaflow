@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
-import { IconCheck, IconFlame, IconRead, IconSpeaker, IconWords } from '../icons'
+import { IconCheck, IconFlame, IconRead, IconSpeaker, IconWatch, IconWords } from '../icons'
 import { SOURCES } from '../lib/feeds'
 import { easiestUnread } from '../lib/newsList'
+import { continueVideo } from '../lib/videoList'
 import { loadBook } from '../lib/books'
 import { dateKey, expressionOfDay, streak } from '../lib/days'
 import { KIND_ZH, REGISTER_ZH, type Expression } from '../lib/expressions'
@@ -12,17 +13,20 @@ import { vocabId } from '../lib/vocab'
 import { useDays } from '../store/days'
 import { useNews } from '../store/news'
 import { useSettings } from '../store/settings'
+import { useVideos } from '../store/videos'
 import { addFromSource, useVocab } from '../store/vocab'
 import { glass, Loading } from '../ui'
+import type { WatchOpen } from './Watch'
 
 // 早上 / 下午 / 晚上好
 const greeting = (h: number) => (h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening')
 
 // 首页：今日目标、连续天数、今天要做的、每日一句口语（照 docs/mockups/2026-12-02-nav-icons.png 左边）
-export default function Home({ name, onReview, onRead }: { name: string; onReview: () => void; onRead: (id?: string) => void }) {
+export default function Home({ name, onReview, onWatch, onRead }: { name: string; onReview: () => void; onWatch: (open?: WatchOpen) => void; onRead: (id?: string) => void }) {
   const vocab = useVocab()
   const days = useDays()
   const news = useNews()
+  const videos = useVideos()
   const settings = useSettings()
   const [expr, setExpr] = useState<Expression | null>(null)
   const today = dateKey(Date.now())
@@ -46,7 +50,12 @@ export default function Home({ name, onReview, onRead }: { name: string; onRevie
   // 今天比较容易的一篇（没有新闻时不显示这一行）；今天读完一篇就打勾
   const pick = easiestUnread(news ?? [], now)
   const readDone = (days[today]?.reads ?? 0) > 0
-  const readNext = !readDone && reviewDone
+  // 继续看没看完的那支，没有就去找一支；今天看满 5 分钟就打勾
+  const cont = continueVideo(videos ?? [], now)
+  const watchDone = (days[today]?.watch ?? 0) >= 5
+  // 黑色的「下一件」：Review → Watch → Read
+  const watchNext = !watchDone && reviewDone
+  const readNext = !readDone && reviewDone && watchDone
   const R = 25
   const C = 2 * Math.PI * R
 
@@ -93,6 +102,20 @@ export default function Home({ name, onReview, onRead }: { name: string; onRevie
           <span className="flex-1">
             <span className="block text-sm font-semibold">Review</span>
             <span className={`block text-xs ${reviewDone ? 'text-muted' : 'text-on-blk/70'}`}>{reviewDone ? '今天都复习完了' : `${due} 个到期 · ${fresh} 个新词`}</span>
+          </span>
+        </button>
+        <button
+          onClick={() => onWatch(watchDone || !cont ? undefined : { id: cont.id, start: cont.pos })}
+          className={`mt-2 flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left active:opacity-60 ${watchNext ? 'bg-blk text-on-blk shadow-float' : glass}`}
+        >
+          <span className={`flex size-8 shrink-0 items-center justify-center rounded-xl ${watchDone ? 'bg-lav-soft text-lav-deep' : watchNext ? 'bg-on-blk text-blk' : 'bg-on-blk text-ink'}`}>
+            {watchDone ? <IconCheck className="size-4" /> : <IconWatch className="size-4" />}
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-sm font-semibold">{!watchDone && cont ? cont.title : 'Watch'}</span>
+            <span className={`block text-xs ${watchNext ? 'text-on-blk/70' : 'text-muted'}`}>
+              {watchDone ? '今天看过影片了' : cont ? `继续看 · 还剩 ${Math.max(1, Math.round((cont.duration - cont.pos) / 60))} 分钟` : '找一支影片看'}
+            </span>
           </span>
         </button>
         {(pick || readDone) && (
