@@ -84,6 +84,10 @@ function Shell({ email }: { email: string }) {
           go('read')
           setReadOpen(id)
         }}
+        onSpeak={(id) => {
+          go('speak')
+          setSpeakOpen(id)
+        }}
       />
     ),
     watch: <Watch open={watchOpen} />,

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { IconCheck, IconFlame, IconRead, IconSpeaker, IconWatch, IconWords } from '../icons'
+import { IconCheck, IconFlame, IconRead, IconSpeak, IconSpeaker, IconWatch, IconWords } from '../icons'
 import { SOURCES } from '../lib/feeds'
 import { easiestUnread } from '../lib/newsList'
 import { continueVideo } from '../lib/videoList'
@@ -7,12 +7,14 @@ import { loadBook } from '../lib/books'
 import { dateKey, expressionOfDay, streak } from '../lib/days'
 import { KIND_ZH, REGISTER_ZH, type Expression } from '../lib/expressions'
 import { bookBudget, deckFresh, dueCards, toIntroduce } from '../lib/queue'
+import { nextLevel } from '../lib/speak'
 import { speak } from '../lib/speech'
 import { startOfDay } from '../lib/srs'
 import { vocabId } from '../lib/vocab'
 import { useDays } from '../store/days'
 import { useNews } from '../store/news'
 import { useSettings } from '../store/settings'
+import { useSpeak } from '../store/speak'
 import { useVideos } from '../store/videos'
 import { addFromSource, useVocab } from '../store/vocab'
 import { glass, Loading } from '../ui'
@@ -22,11 +24,12 @@ import type { WatchOpen } from './Watch'
 const greeting = (h: number) => (h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening')
 
 // 首页：今日目标、连续天数、今天要做的、每日一句口语（照 docs/mockups/2026-12-02-nav-icons.png 左边）
-export default function Home({ name, onReview, onWatch, onRead }: { name: string; onReview: () => void; onWatch: (open?: WatchOpen) => void; onRead: (id?: string) => void }) {
+export default function Home({ name, onReview, onWatch, onRead, onSpeak }: { name: string; onReview: () => void; onWatch: (open?: WatchOpen) => void; onRead: (id?: string) => void; onSpeak: (level?: string) => void }) {
   const vocab = useVocab()
   const days = useDays()
   const news = useNews()
   const videos = useVideos()
+  const speakProgress = useSpeak()
   const settings = useSettings()
   const [expr, setExpr] = useState<Expression | null>(null)
   const today = dateKey(Date.now())
@@ -53,9 +56,13 @@ export default function Home({ name, onReview, onWatch, onRead }: { name: string
   // 继续看没看完的那支，没有就去找一支；今天看满 5 分钟就打勾
   const cont = continueVideo(videos ?? [], now)
   const watchDone = (days[today]?.watch ?? 0) >= 5
-  // 黑色的「下一件」：Review → Watch → Read
+  // 口语的下一关；今天过了一关就打勾
+  const next = speakProgress ? nextLevel(speakProgress) : null
+  const speakDone = (days[today]?.levels ?? 0) > 0
+  // 黑色的「下一件」：Review → Watch → Read → Speak（没有新闻时那一行不显示，跳过）
   const watchNext = !watchDone && reviewDone
   const readNext = !readDone && reviewDone && watchDone
+  const speakNext = !speakDone && reviewDone && watchDone && (readDone || !pick)
   const R = 25
   const C = 2 * Math.PI * R
 
@@ -134,6 +141,20 @@ export default function Home({ name, onReview, onWatch, onRead }: { name: string
             </span>
           </button>
         )}
+        <button
+          onClick={() => onSpeak(speakDone || !next ? undefined : next.id)}
+          className={`mt-2 flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left active:opacity-60 ${speakNext ? 'bg-blk text-on-blk shadow-float' : glass}`}
+        >
+          <span className={`flex size-8 shrink-0 items-center justify-center rounded-xl ${speakDone ? 'bg-lav-soft text-lav-deep' : speakNext ? 'bg-on-blk text-blk' : 'bg-on-blk text-ink'}`}>
+            {speakDone ? <IconCheck className="size-4" /> : <IconSpeak className="size-4" />}
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-sm font-semibold">{!speakDone && next ? next.title : 'Speak'}</span>
+            <span className={`block text-xs ${speakNext ? 'text-on-blk/70' : 'text-muted'}`}>
+              {speakDone ? '今天过了一关' : !speakProgress ? '口语闯关' : next ? `Speak · Unit ${next.unit} ${next.boss ? 'Boss' : `第 ${next.n} 关`}` : '新的单元之后会有'}
+            </span>
+          </span>
+        </button>
       </div>
 
       {expr && <ExpressionOfDay x={expr} saved={vocab.some((e) => e.id === vocabId(expr.text))} accent={settings.accent} />}
