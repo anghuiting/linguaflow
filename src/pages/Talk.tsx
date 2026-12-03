@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { IconCheck, IconSpeak, IconSpeaker } from '../icons'
 import { aiCheck, aiDownNote, askAiText, CATEGORY_ZH, LtError, ltCheck, type Fix } from '../lib/check'
+import { modelsFor } from '../lib/gemini'
 import type { Level } from '../lib/levels'
 import { appendHeard, canListen, listen } from '../lib/listen'
 import { speak } from '../lib/speech'
@@ -29,6 +30,10 @@ export default function Talk({ level, q, mode, note, onNext }: { level: Level; q
   const dispatch = (e: TalkEvent) => setT((x) => talkStep(x, e))
 
   useEffect(() => speak(question.en, accent), []) // eslint-disable-line react-hooks/exhaustive-deps
+  // AI 检查：一进来就先问有哪些模型（这次打开 App 只问一次），按 Send 时少等一趟
+  useEffect(() => {
+    if (t.mode === 'ai' && ai?.key) modelsFor(ai.key).catch(() => {})
+  }, [ai?.key]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // step 是 check：有 AI 问 Gemini，没有问 LanguageTool；结果丢回 talkStep。换题或离开后回来的结果不用
   useEffect(() => {

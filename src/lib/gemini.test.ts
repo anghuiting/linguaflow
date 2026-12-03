@@ -1,5 +1,5 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import { GeminiError, generate, geminiError, pickModel, rankModels } from './gemini'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { forgetBusy, GeminiError, generate, geminiError, pickModel, rankModels } from './gemini'
 
 const m = (name: string, methods = ['generateContent']) => ({ name: `models/${name}`, supportedGenerationMethods: methods })
 
@@ -40,7 +40,11 @@ describe('rankModels', () => {
 })
 
 describe('generate', () => {
-  afterEach(() => vi.unstubAllGlobals())
+  beforeEach(() => forgetBusy())
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.useRealTimers()
+  })
   // 照模型名字回不同的 status；记下呼叫过哪些模型
   function stub(byModel: Record<string, number>) {
     const called: string[] = []
@@ -63,6 +67,32 @@ describe('generate', () => {
   it('429 不换，直接丢错', async () => {
     const called = stub({ a: 429, b: 200 })
     await expect(generate('k', ['a', 'b'], {})).rejects.toBeInstanceOf(GeminiError)
+    expect(called).toEqual(['a'])
+  })
+  it('回过 503 的模型 5 分钟内排到最后（不再先等它说忙）', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    let called = stub({ a: 503, b: 200 })
+    await generate('k', ['a', 'b'], {})
+    expect(called).toEqual(['a', 'b'])
+    called = stub({ a: 503, b: 200 })
+    await generate('k', ['a', 'b'], {})
+    expect(called).toEqual(['b'])
+    vi.setSystemTime(Date.now() + 5 * 60_000 + 1)
+    called = stub({ a: 200, b: 200 })
+    await generate('k', ['a', 'b'], {})
+    expect(called).toEqual(['a'])
+  })
+  it('都回过 503 也照顺序全部试；404、500 不记', async () => {
+    stub({ a: 503, b: 503 })
+    await generate('k', ['a', 'b'], {}).catch(() => {})
+    let called = stub({ a: 200, b: 200 })
+    await generate('k', ['a', 'b'], {})
+    expect(called).toEqual(['a'])
+    forgetBusy()
+    stub({ a: 404, b: 200 })
+    await generate('k', ['a', 'b'], {})
+    called = stub({ a: 200, b: 200 })
+    await generate('k', ['a', 'b'], {})
     expect(called).toEqual(['a'])
   })
   it('全部都 503：说 Google 太忙', async () => {

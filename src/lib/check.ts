@@ -82,6 +82,8 @@ Rules:
   return {
     contents: [{ parts: [{ text }] }],
     generationConfig: {
+      // 检查文法用不到想很久：少想比较快（Google 文件 2026-12：所有 3.x Flash、Flash-Lite 都支援 LOW）
+      thinkingConfig: { thinkingLevel: 'LOW' },
       responseMimeType: 'application/json',
       responseSchema: {
         type: 'OBJECT',
@@ -133,7 +135,15 @@ function applyFixes(answer: string, errors: Fix[]) {
 
 // Gemini 检查一句（先 Flash，太忙就换 Flash-Lite）；25 秒没回就当出错（不让她一直看着 Checking…）
 export async function aiCheck(key: string, q: Question, answer: string): Promise<Verdict> {
-  const { json } = await generate(key, rankModels(await modelsFor(key), 'flash'), checkBody(q, answer), 25_000)
+  const models = rankModels(await modelsFor(key), 'flash')
+  const body = checkBody(q, answer) as { generationConfig: Record<string, unknown> }
+  const ask = (b: object) => generate(key, models, b, 25_000)
+  // 哪个模型不认「少想」的设定（400，不是钥匙的问题）：不带它再问一次，免得每题都掉到语法检查
+  const { json } = await ask(body).catch((e) => {
+    if (!(e instanceof GeminiError) || e.status !== 400 || e.message.includes('钥匙')) throw e
+    const { thinkingConfig: _, ...generationConfig } = body.generationConfig
+    return ask({ ...body, generationConfig })
+  })
   const c = json.candidates?.[0]
   const text = (c?.content?.parts ?? []).map((p: { text?: string }) => p.text ?? '').join('')
   const v = c && (c.finishReason ?? 'STOP') === 'STOP' ? parseVerdict(text, answer) : null

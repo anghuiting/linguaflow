@@ -87,14 +87,21 @@ export function modelsFor(key: string): Promise<GeminiModel[]> {
   return p
 }
 
-// 照顺序试：模型太忙（503）、出错（500）、被 Google 停掉（404）就换下一个；其他错误（钥匙、额度、没网）直接丢
+// 回过「太忙」（503）的模型：5 分钟内排到最后，不用每次都先等它说忙（免费版的一般 Flash 常常这样）
+const BUSY_FOR = 5 * 60_000
+const busyAt = new Map<string, number>()
+const isBusy = (model: string) => Date.now() - (busyAt.get(model) ?? -Infinity) < BUSY_FOR
+export const forgetBusy = () => busyAt.clear()
+
+// 照顺序试（刚说过忙的排最后）：模型太忙（503）、出错（500）、被 Google 停掉（404）就换下一个；其他错误（钥匙、额度、没网）直接丢
 // timeout：等每个模型多久（预设 2 分钟；口语检查等不了那么久）
 export async function generate(key: string, models: string[], body: object, timeout = TIMEOUT): Promise<{ json: any; model: string }> {
-  for (const model of models) {
+  for (const model of [...models.filter((m) => !isBusy(m)), ...models.filter(isBusy)]) {
     try {
       return { json: await call(`models/${model}:generateContent`, key, { method: 'POST', body: JSON.stringify(body) }, timeout), model }
     } catch (e) {
       if (!(e instanceof GeminiError) || ![503, 500, 404].includes(e.status)) throw e
+      if (e.status === 503) busyAt.set(model, Date.now())
     }
   }
   throw new GeminiError(BUSY, 503)

@@ -130,6 +130,32 @@ describe('aiCheck', () => {
     expect(await aiCheck('test-key-check', past, 'I ate pizza.')).toEqual({ answered: true, how: '', errors: [], corrected: 'I ate pizza.' })
     expect(asked).toEqual(['gemini-3.8-flash'])
   })
+  it('检查叫它少想（thinkingLevel LOW），比较快', () => {
+    expect((checkBody(past, 'I ate pizza.') as { generationConfig: { thinkingConfig: unknown } }).generationConfig.thinkingConfig).toEqual({ thinkingLevel: 'LOW' })
+  })
+  it('模型不认 thinkingLevel（400）：不带它再问一次', async () => {
+    const bodies: string[] = []
+    vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+      if (url.includes('/models?')) return Response.json(models)
+      bodies.push(String(init?.body))
+      if (String(init?.body).includes('thinkingConfig')) return new Response('{"error":{"message":"Unknown name thinkingLevel"}}', { status: 400 })
+      return Response.json({ candidates: [{ finishReason: 'STOP', content: { parts: [{ text: JSON.stringify({ answered: true, how: '', errors: [], corrected: 'I ate pizza.', natural: '' }) }] } }] })
+    })
+    expect((await aiCheck('test-key-nothink', past, 'I ate pizza.')).corrected).toBe('I ate pizza.')
+    expect(bodies).toHaveLength(2)
+  })
+  it('钥匙不对的 400 不重问', async () => {
+    let asked = 0
+    vi.stubGlobal('fetch', async (url: string) => {
+      if (url.includes('/models?')) return Response.json(models)
+      asked++
+      return new Response('{"error":{"message":"API key not valid. Please pass a valid API key."}}', { status: 400 })
+    })
+    const e = await aiCheck('test-key-badkey', past, 'x').catch((x) => x)
+    expect(e).toBeInstanceOf(GeminiError)
+    expect(e.message).toMatch('钥匙')
+    expect(asked).toBe(1)
+  })
   it('被挡下 → GeminiError 500', async () => {
     answer({ finishReason: 'SAFETY' })
     const e = await aiCheck('test-key-blocked-check', past, 'x').catch((x) => x)
