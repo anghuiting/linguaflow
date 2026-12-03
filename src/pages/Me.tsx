@@ -11,6 +11,7 @@ import { checkYoutubeKey, YoutubeError } from '../lib/youtube'
 import { download } from '../store/core'
 import { useDays } from '../store/days'
 import { saveSettings, useSettings } from '../store/settings'
+import { speakBackup } from '../store/speak'
 import { useKnown, useVocab } from '../store/vocab'
 import type { Settings } from '../types'
 import { btnGhost, btnPrimary, chip, field, glass } from '../ui'
@@ -38,9 +39,11 @@ export default function Me({ email, defaultName }: { email: string; defaultName:
   }, [settings.name])
   const saveName = () => name.trim() !== (settings.name ?? '') && saveSettings({ name: name.trim() || undefined })
 
-  function exportData() {
+  // 口语的进度、错误、回答要另外读；读不到（没网又没存在手机里）也要能导出单词库
+  async function exportData() {
     const now = Date.now()
-    download(makeBackup({ vocab: vocab ?? [], known: [...(known ?? [])], settings, days: days ?? {} }, now), backupName(now))
+    const spoken = await speakBackup().catch(() => ({ speak: {}, mistakes: [], doubts: [], answers: [] }))
+    download(makeBackup({ vocab: vocab ?? [], known: [...(known ?? [])], settings, days: days ?? {}, ...spoken }, now), backupName(now))
   }
 
   return (

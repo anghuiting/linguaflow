@@ -16,6 +16,9 @@ describe('studied', () => {
     expect(studied({ minutes: 0, reviews: 0, learned: 0, reads: 0, watch: 2 })).toBe(true)
     expect(studied({ minutes: 0, reviews: 0, learned: 0 } as DayLog)).toBe(false)
   })
+  it('口语过了一关也算有学', () => {
+    expect(studied({ minutes: 0, reviews: 0, learned: 0, levels: 1 })).toBe(true)
+  })
   it('有复习、有学新词、或学了 1 分钟以上算有学', () => {
     expect(studied(log({ reviews: 1 }))).toBe(true)
     expect(studied(log({ minutes: 1 }))).toBe(true)
